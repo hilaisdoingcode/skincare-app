@@ -60,6 +60,8 @@ a { color: var(--accent-strong); }
 .page-sub { color: var(--muted); font-size: 14px; }
 .back-btn { background: none; border: 0; padding: 4px 0; color: var(--accent-strong); font-weight: 500; justify-self: start; }
 .today-head { margin-top: 4px; }
+.today-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 40px; }
+.today-top .scan-quick { flex: none; }
 .today-head h1 { font-size: 30px; margin-top: 2px; }
 
 /* ---------- cards ---------- */

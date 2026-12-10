@@ -9,6 +9,7 @@ import { fmtLong, fmtSpan, slotNow, toDay, weekday } from '../logic/dates';
 import { cycleOn, PHASE_LABEL, skinNote } from '../logic/cycle';
 import { weeklyStatus } from './WeeklyCheckin';
 import { expiring, expiryText } from '../logic/expiry';
+import { Scan } from './Scan';
 import type { CheckinPage } from './CheckIn';
 import { baselineInfo, CATEGORY_LABEL, daysSinceBackup, insertInOrder, sessionFor, sessionKey, tipFor } from '../logic/routine';
 
@@ -35,6 +36,7 @@ export function Today({
   const today = toDay();
   const [slot, setSlot] = useState<Slot>(slotNow());
   const [editOpen, setEditOpen] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
 
   const byId = useMemo(() => Object.fromEntries(data.products.map((p) => [p.id, p])), [data.products]);
   const session = sessionFor(data, today, slot);
@@ -58,7 +60,12 @@ export function Today({
   return (
     <div className="page">
       <header className="today-head">
-        <div className="muted">{fmtLong(today)}</div>
+        <div className="today-top">
+          <span className="muted">{fmtLong(today)}</span>
+          <button className="btn small scan-quick" onClick={() => setScanOpen(true)}>
+            📷 סריקת מוצר
+          </button>
+        </div>
         <h1>{greeting()} ✨</h1>
         {cycle && (
           <div className={`cycle-chip${cycle.phase === 'pre' || cycle.phase === 'late' ? ' strong' : ''}`}>
@@ -196,6 +203,7 @@ export function Today({
 
       <Disclaimer />
       {editOpen && <TodayEdit date={today} slot={slot} onClose={() => setEditOpen(false)} />}
+      {scanOpen && <Scan onClose={() => setScanOpen(false)} />}
     </div>
   );
 }
