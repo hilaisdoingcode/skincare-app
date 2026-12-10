@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { fromObf, fromObfSearch, guessCategory, normalizeBarcode } from './lookup';
+import { decoderUrl, fromObf, fromObfSearch, guessCategory, normalizeBarcode } from './lookup';
 
 const inci = 'Aqua/Water/Eau, Cocamidopropyl Hydroxysultaine, Glycerin, Sodium Lauroyl Sarcosinate, Niacinamide, Ceramide NP';
 
 describe('lookup', () => {
+  it('links to the INCIDecoder search', () => {
+    expect(decoderUrl(' La Roche-Posay Effaclar Duo ')).toBe('https://inkeedecoder.com/search?query=La%20Roche-Posay%20Effaclar%20Duo');
+  });
   it('cleans barcodes', () => {
     expect(normalizeBarcode(' 3606 0005 37750 ')).toBe('3606000537750');
     expect(normalizeBarcode('123')).toBeNull();

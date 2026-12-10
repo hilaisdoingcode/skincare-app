@@ -78,6 +78,9 @@ export function fromObfSearch(json: { products?: Raw[] } | undefined): FoundProd
   return list.sort((a, b) => Number(!!b.inci) - Number(!!a.inci));
 }
 
+/** INCIDecoder can't be read from the app (it doesn't allow it), so we open its search for the user. */
+export const decoderUrl = (q: string) => `https://inkeedecoder.com/search?query=${encodeURIComponent(q.trim())}`;
+
 export class LookupError extends Error {}
 
 async function getJson(url: string): Promise<Raw> {

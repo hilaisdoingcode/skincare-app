@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { findByBarcode, findByName, LookupError, normalizeBarcode, type FoundProduct } from '../logic/lookup';
+import { decoderUrl, findByBarcode, findByName, LookupError, normalizeBarcode, type FoundProduct } from '../logic/lookup';
 import { readBarcode } from '../logic/barcode';
 import { CATEGORY_LABEL } from '../logic/routine';
 
@@ -103,6 +103,8 @@ export function FindProduct({
   };
 
   const withList = results?.filter((r) => r.inci) ?? [];
+  // Offer INCIDecoder when there's a name to look for and no list yet.
+  const decoderQuery = found ? (found.inci ? '' : [found.brand, found.name].filter(Boolean).join(' ')) : mode === 'name' || notFound ? query : '';
 
   return (
     <div className="find">
@@ -213,6 +215,15 @@ export function FindProduct({
             </ul>
           )}
         </>
+      )}
+
+      {decoderQuery.trim().length >= 3 && (
+        <div className="decoder">
+          <a className="btn small" href={decoderUrl(decoderQuery)} target="_blank" rel="noreferrer">
+            🔎 חיפוש ב-INCIDecoder
+          </a>
+          <span className="muted small">שם פותחים את המוצר, מסמנים ומעתיקים את רשימת הרכיבים (Ingredients overview), חוזרים לכאן ולוחצים "📋 הדבקת רכיבים".</span>
+        </div>
       )}
 
       <p className="muted tiny">החיפוש נעשה במאגר הפתוח Open Beauty Facts. נשלח אליו רק הברקוד או השם, בלי שום פרט עלייך. המידע שם נכתב בידי מתנדבים.</p>

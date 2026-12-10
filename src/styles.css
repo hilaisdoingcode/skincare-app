@@ -545,17 +545,19 @@ details.inci-box > .prices { margin-top: 10px; }
   --glow: rgba(1, 33, 105, 0.28);
   --pearl: linear-gradient(155deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 42%);
 }
-/* A soft halo of light behind the top of every screen. */
+/* A warm golden glow across the whole top of every screen. */
 body::before {
   content: '';
   position: fixed;
-  inset: -20vh -30vw auto;
-  height: 62vh;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 58vh;
   pointer-events: none;
   z-index: -1;
   background:
-    radial-gradient(48% 52% at 72% 38%, rgba(196, 210, 240, 0.55), transparent 70%),
-    radial-gradient(40% 46% at 22% 30%, rgba(236, 230, 244, 0.7), transparent 72%);
+    radial-gradient(120% 100% at 50% 0%, rgba(250, 214, 120, 0.5) 0%, rgba(252, 228, 160, 0.28) 38%, rgba(255, 244, 214, 0) 72%),
+    linear-gradient(180deg, rgba(248, 210, 110, 0.32) 0%, rgba(255, 255, 255, 0) 100%);
 }
 html, body { background: transparent; }
 html { background: var(--bg); }
@@ -582,3 +584,8 @@ html { background: var(--bg); }
 @media (prefers-reduced-motion: reduce) {
   .progress div::after, .all-done, .find-busy { animation: none; }
 }
+
+/* Lookup extras */
+.decoder { display: grid; gap: 6px; background: var(--surface); border-radius: 14px; padding: 10px 12px; }
+.decoder .btn { justify-self: start; text-decoration: none; display: inline-flex; }
+.inci-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: -4px; }

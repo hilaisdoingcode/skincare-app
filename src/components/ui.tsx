@@ -66,7 +66,7 @@ export function PageHeader({ title, sub, onBack, end }: { title: string; sub?: R
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) {
   return (
     <label className="field">
-      <span className="field-label">{label}</span>
+      {label && <span className="field-label">{label}</span>}
       {children}
       {hint && <span className="field-hint">{hint}</span>}
     </label>

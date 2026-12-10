@@ -24,6 +24,8 @@ interface Draft {
   brand?: string;
   /** Where the ingredient list came from: a photo, or the open product database. */
   source?: 'photo' | 'db';
+  /** Shown next to actives that came from the list, until checked against the box. */
+  sourceName?: string;
   mode?: FindMode;
 }
 
@@ -56,7 +58,7 @@ export function Scan({ targetId, onClose }: { targetId?: string; onClose: () => 
   const onFound = (p: FoundProduct) =>
     up({
       ...(target ? {} : { name: p.name, brand: p.brand, category: p.category ?? draft.category }),
-      ...(p.inci ? { text: p.inci, source: 'db' as const } : {}),
+      ...(p.inci ? { text: p.inci, source: 'db' as const, sourceName: 'Open Beauty Facts' } : {}),
     });
   useEffect(() => localStorage.setItem(KEY, JSON.stringify(draft)), [draft]);
 
@@ -132,7 +134,7 @@ export function Scan({ targetId, onClose }: { targetId?: string; onClose: () => 
     brand: draft.brand,
     inci,
     // From the label they count as checked; from the database they still need a look at the box.
-    actives: [...new Set(found.map((m) => m.id))].map((id) => (fromDb ? { id, verified: false, source: 'Open Beauty Facts' } : { id, verified: true })),
+    actives: [...new Set(found.map((m) => m.id))].map((id) => (fromDb ? { id, verified: false, source: draft.sourceName ?? 'Open Beauty Facts' } : { id, verified: true })),
     status,
     createdAt: new Date().toISOString(),
   });
@@ -179,6 +181,16 @@ export function Scan({ targetId, onClose }: { targetId?: string; onClose: () => 
   const productBrand = target ? target.brand : draft.brand;
   const claudeSource =
     fromDb && inci.length ? { name: productName || 'Unknown product', brand: productBrand, inci: draft.text } : !inci.length && productName && mode !== 'photo' ? { name: productName, brand: productBrand } : undefined;
+  const pasteInci = async () => {
+    try {
+      const t = await navigator.clipboard.readText();
+      if (t.trim()) up({ text: t, source: 'db', sourceName: 'רשימה שהודבקה (למשל מ-INCIDecoder)' });
+      else alert('אין כרגע טקסט מועתק. מסמנים ומעתיקים את רשימת הרכיבים באתר, וחוזרים לכאן.');
+    } catch {
+      alert('לא הצלחתי להדביק אוטומטית. אפשר ללחוץ לחיצה ארוכה בתיבה ולבחור "הדבק".');
+    }
+  };
+
   const canShare = !!image && typeof navigator.canShare === 'function' && navigator.canShare({ files: [image.file] });
   const r = parsed.r;
 
@@ -219,7 +231,13 @@ export function Scan({ targetId, onClose }: { targetId?: string; onClose: () => 
         )}
 
         <section>
-          <Field label="רשימת הרכיבים" hint="אפשר לתקן כאן טעויות בזיהוי, או להדביק טקסט שהעתקת מהתמונה באייפון.">
+          <div className="inci-head">
+            <span className="field-label">רשימת הרכיבים</span>
+            <button className="btn small" onClick={pasteInci}>
+              📋 הדבקת רכיבים
+            </button>
+          </div>
+          <Field label="" hint="אפשר לתקן כאן טעויות, או להדביק רשימה שהעתקת מאתר או מהתמונה באייפון.">
             <GrowText dir="ltr" rows={4} value={draft.text} placeholder="Aqua, Glycerin, Niacinamide, …" onChange={(e) => up({ text: e.target.value })} />
           </Field>
           {typos.map((t) => (
