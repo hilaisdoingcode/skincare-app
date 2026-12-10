@@ -6,10 +6,11 @@ import { IssueList } from '../components/Issues';
 import { checkRoutine, checkSession } from '../logic/conflicts';
 import { DAY_NAMES, toDay, weekday } from '../logic/dates';
 import { baselineInfo, insertInOrder } from '../logic/routine';
+import { Plans, plansSummary, weekText } from './Plans';
 
 const names = (ids: string[], byId: Record<string, Product>) => ids.map((id) => byId[id]?.short || byId[id]?.name || '?');
 
-export function Routine() {
+export function Routine({ page, setPage }: { page: 'week' | 'plans'; setPage: (p: 'week' | 'plans') => void }) {
   const { data, set, setRoutine, saveProduct, toast } = useStore();
   const [editDay, setEditDay] = useState<number | null>(null);
   const [swapOpen, setSwapOpen] = useState(false);
@@ -32,9 +33,27 @@ export function Routine() {
     return ok;
   };
 
+  const plans = useMemo(() => plansSummary(data, today), [data, today]);
+  if (page === 'plans') return <Plans onBack={() => setPage('week')} />;
+
   return (
     <div className="page">
       <PageHeader title="השגרה השבועית" sub="לחיצה על יום פותחת אותו לעריכה" />
+
+      <button className="card plans-card" onClick={() => setPage('plans')}>
+        <span className="plans-ico">🧪</span>
+        <span>
+          <b>שינויים מתוכננים</b>
+          <span className="muted small">
+            {plans.running[0]
+              ? `עכשיו: ${plans.running[0].c.title} · ${weekText(plans.running[0].c, plans.running[0].ev)}`
+              : plans.next
+                ? `הבא: ${plans.next.c.title}${plans.next.ready ? ' · אפשר להתחיל' : ` · ${plans.next.reason}`}`
+                : 'אין כרגע שינויים בתור'}
+          </span>
+        </span>
+        <span className="chev">‹</span>
+      </button>
 
       <section className="card">
         <h2>בדיקת שילובים</h2>

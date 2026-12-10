@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { plansSummary, weekText } from './Plans';
 import type { Product, Slot } from '../types';
 import { useStore } from '../store';
 import { Disclaimer, Segmented, Sheet } from '../components/ui';
@@ -18,7 +19,7 @@ function greeting(d = new Date()) {
   return 'לילה טוב';
 }
 
-export function Today({ goBackup, goCheckin }: { goBackup: () => void; goCheckin: (p: CheckinPage) => void }) {
+export function Today({ goBackup, goCheckin, goPlans }: { goBackup: () => void; goCheckin: (p: CheckinPage) => void; goPlans: () => void }) {
   const { data, toggleStep, setOverride } = useStore();
   const today = toDay();
   const [slot, setSlot] = useState<Slot>(slotNow());
@@ -40,6 +41,7 @@ export function Today({ goBackup, goCheckin }: { goBackup: () => void; goCheckin
   const cycle = cycleOn(data.cycle.periods, today, data.cycle.periodEnds);
   const daily = data.daily[today];
   const weekly = weeklyStatus(data.weekly, today);
+  const plans = useMemo(() => plansSummary(data, today), [data, today]);
 
   return (
     <div className="page">
@@ -59,6 +61,21 @@ export function Today({ goBackup, goCheckin }: { goBackup: () => void; goCheckin
           <b>תקופת בסיס · {baseline.daysLeft === 1 ? 'נשאר יום אחד' : `נשארו ${baseline.daysLeft} ימים`}</b>
           <span>בשלושת השבועות הראשונים לא משנים את השגרה, רק מתעדים. ככה יהיה למה להשוות כל שינוי אחר כך.</span>
         </div>
+      )}
+      {plans.running.map(({ c, ev }) => (
+        <button key={c.id} className="banner plan" onClick={goPlans}>
+          <b>
+            {c.experiment ? '🧪 ' : ''}
+            {c.title} · {weekText(c, ev)}
+          </b>
+          <span>{ev.ready ? 'עבר מספיק זמן. אפשר לראות את התוצאות ולסכם ←' : 'משנים רק את זה, וכל השאר נשאר אותו דבר.'}</span>
+        </button>
+      ))}
+      {!baseline?.active && plans.next?.ready && (
+        <button className="banner plan" onClick={goPlans}>
+          <b>אפשר להתחיל: {plans.next.c.title}</b>
+          <span>השינוי הבא בתור מחכה לך ←</span>
+        </button>
       )}
       {needBackup && (
         <button className="banner backup" onClick={goBackup}>

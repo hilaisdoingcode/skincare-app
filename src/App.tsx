@@ -12,7 +12,7 @@ type Tab = 'today' | 'checkin' | 'routine' | 'products' | 'more';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'today', label: 'היום' },
-  { id: 'checkin', label: 'צ׳ק-אין' },
+  { id: 'checkin', label: 'מעקב' },
   { id: 'routine', label: 'שגרה' },
   { id: 'products', label: 'מוצרים' },
   { id: 'more', label: 'עוד' },
@@ -23,11 +23,13 @@ function Shell() {
   const [tab, setTab] = useState<Tab>('today');
   const [morePage, setMorePage] = useState<MorePage>('menu');
   const [checkinPage, setCheckinPage] = useState<CheckinPage>('daily');
+  const [routinePage, setRoutinePage] = useState<'week' | 'plans'>('week');
 
   if (!data.meta.setupDone) return <Welcome />;
 
   const go = (t: Tab) => {
     if (t === 'more' && tab === 'more') setMorePage('menu');
+    if (t === 'routine' && tab === 'routine') setRoutinePage('week');
     setTab(t);
     window.scrollTo(0, 0);
   };
@@ -45,10 +47,14 @@ function Shell() {
               setCheckinPage(p);
               go('checkin');
             }}
+            goPlans={() => {
+              setRoutinePage('plans');
+              go('routine');
+            }}
           />
         )}
         {tab === 'checkin' && <CheckIn page={checkinPage} setPage={setCheckinPage} onSaved={() => go('today')} />}
-        {tab === 'routine' && <Routine />}
+        {tab === 'routine' && <Routine page={routinePage} setPage={setRoutinePage} />}
         {tab === 'products' && <Products />}
         {tab === 'more' && <More page={morePage} setPage={setMorePage} />}
       </main>

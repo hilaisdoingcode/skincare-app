@@ -3,6 +3,14 @@ import { backupText, parseBackup } from './backup';
 import { emptyData } from './defaults';
 
 describe('backup', () => {
+  it('recognizes a planned-changes file', () => {
+    const text = JSON.stringify({ app: 'hilaglows', kind: 'plans', format: 1, data: { plans: [{ id: 'p', kind: 'swap', title: 't', experiment: true, focus: [], minWeeks: 4, status: 'planned', createdAt: '' }] } });
+    const b = parseBackup(text);
+    expect(b.kind).toBe('plans');
+    expect(b.data.plans).toHaveLength(1);
+    expect(b.data.products).toEqual([]);
+  });
+
   it('round-trips the data', () => {
     const d = emptyData();
     d.products.push({ id: 'p1', name: 'Test', category: 'serum', actives: [], status: 'active', createdAt: 'x' });

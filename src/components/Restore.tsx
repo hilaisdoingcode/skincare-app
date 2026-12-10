@@ -19,6 +19,19 @@ export function useRestore(onDone?: () => void) {
 
   const apply = async (b: ParsedBackup): Promise<boolean> => {
     const current = get();
+    if (b.kind === 'plans') {
+      // Add what is new, keep everything else as it is.
+      const plans = b.data.plans.filter((p) => !current.plans.some((x) => x.id === p.id));
+      const products = b.data.products.filter((p) => !current.products.some((x) => x.id === p.id));
+      if (!plans.length && !products.length) {
+        alert('השינויים מהקובץ הזה כבר נמצאים באפליקציה.');
+        return true;
+      }
+      await replaceAll({ ...current, plans: [...current.plans, ...plans], products: [...current.products, ...products] });
+      toast(`נוספו ${plans.length} שינויים מתוכננים ✓`);
+      onDone?.();
+      return true;
+    }
     const hasData = current.products.length > 0;
     const what = b.kind === 'setup' ? `קובץ ההגדרות (${b.data.products.length} מוצרים)` : `הגיבוי (${b.data.products.length} מוצרים)`;
     if (hasData && !confirm(`לטעון את ${what}? כל מה שיש באפליקציה עכשיו יוחלף.`)) return false;

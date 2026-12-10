@@ -170,6 +170,41 @@ export interface CycleData {
   periodEnds: Record<string, string>;
 }
 
+/** swap: replace one product with another · add: bring in a product · stop: take one out · other: anything else. */
+export type ChangeKind = 'swap' | 'add' | 'stop' | 'other';
+export type ChangeStatus = 'planned' | 'running' | 'done' | 'cancelled';
+
+/** A change to the routine, scheduled one at a time (the planned-changes queue). */
+export interface PlannedChange {
+  id: string;
+  kind: ChangeKind;
+  /** Short Hebrew title, e.g. "ניסוי קרם הגנה". */
+  title: string;
+  details?: string;
+  /** The product taken out (swap / stop). */
+  fromId?: string;
+  /** The product brought in (swap / add), once chosen. */
+  toId?: string;
+  /** What to bring in, before a product is chosen (e.g. "קרם הגנה אחר שלא סותם נקבוביות"). */
+  toName?: string;
+  /** A structured test: compare the focus concerns before and after. */
+  experiment: boolean;
+  focus: Concern[];
+  /** How long to run it before judging (and before the next change). */
+  minWeeks: number;
+  maxWeeks?: number;
+  /** Optional later step, e.g. go up to 3 nights after 4 weeks if no irritation. */
+  stepUp?: { afterWeeks: number; text: string };
+  status: ChangeStatus;
+  createdAt: string;
+  startDate?: string;
+  endDate?: string;
+  /** What was decided at the end. */
+  conclusion?: string;
+  /** The weekly routine just before it started, to undo a stop or an add. */
+  routineBefore?: Routine;
+}
+
 export interface AppData {
   meta: Meta;
   profile: SkinProfile;
@@ -181,4 +216,6 @@ export interface AppData {
   daily: Record<string, DailyCheckin>;
   weekly: Record<string, WeeklyCheckin>;
   cycle: CycleData;
+  /** Planned changes in queue order. */
+  plans: PlannedChange[];
 }

@@ -10,6 +10,7 @@ import { DAY_NAMES, toDay } from './dates';
  */
 
 export const PRODUCT_SCHEMA = 'hilaglows.product.v1';
+export const ANALYSIS_SCHEMA = 'hilaglows.analysis.v1';
 export const CLAUDE_URL = 'https://claude.ai/new';
 
 const CATEGORIES = Object.keys(CATEGORY_LABEL) as Category[];
@@ -45,7 +46,7 @@ const EXAMPLE = `{
   "summary_he": "סיכום של 2-3 משפטים בעברית"
 }`;
 
-function routineText(data: Pick<AppData, 'routine' | 'products'>): string {
+export function routineText(data: Pick<AppData, 'routine' | 'products'>): string {
   const byId = Object.fromEntries(data.products.map((p) => [p.id, p]));
   const name = (id: string) => byId[id]?.name ?? '?';
   return data.routine.days
@@ -53,7 +54,7 @@ function routineText(data: Pick<AppData, 'routine' | 'products'>): string {
     .join('\n');
 }
 
-function productsText(products: Product[]): string {
+export function productsText(products: Product[]): string {
   return products
     .filter((p) => p.status === 'active' || p.status === 'paused')
     .map((p) => {
@@ -66,6 +67,14 @@ function productsText(products: Product[]): string {
       return `- ${p.name}${p.brand ? ` (${p.brand})` : ''} [${p.category}${since}${p.status === 'paused' ? ', paused' : ''}]: ${actives.join(', ') || 'actives unknown'}`;
     })
     .join('\n');
+}
+
+export function profileText(p: AppData['profile']): string {
+  return `- ${[p.sex, p.age ? `${p.age} years old` : ''].filter(Boolean).join(', ')}
+- Skin type: ${p.skinType || 'not set'}
+- ${p.description.split('\n').join('\n- ') || 'no description'}
+- Goals, in priority order: ${p.goals.map((g) => `${g} (${CONCERN_LABEL[g]})`).join(', ') || 'not set'}
+- Allergies / sensitivities: ${p.allergies || 'none known'}${p.notes ? `\n- Notes: ${p.notes}` : ''}`;
 }
 
 /** The prompt for "analyze this product label for me". */
@@ -173,13 +182,13 @@ function stripTrailingCommas(json: string): string {
   return out;
 }
 
-const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
-const oneOf = <T extends string>(v: unknown, options: readonly T[], fallback: T): T => {
+export const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+export const oneOf = <T extends string>(v: unknown, options: readonly T[], fallback: T): T => {
   const s = typeof v === 'string' ? (v.trim().toLowerCase() as T) : undefined;
   return s && options.includes(s) ? s : fallback;
 };
-const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+export const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+export const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
 /** Map an active to our knowledge base: by id, else by its name. */
 function resolveActiveId(id: unknown, name: string): string | undefined {
@@ -188,7 +197,8 @@ function resolveActiveId(id: unknown, name: string): string | undefined {
 }
 
 /** Validate and normalize Claude's product answer. Throws ParseError with a friendly Hebrew message. */
-export function parseClaudeProduct(text: string): ClaudeProduct {
+/** Read the JSON object out of a pasted reply, forgiving common slips. Throws ParseError in Hebrew. */
+export function readJsonAnswer(text: string): Record<string, unknown> {
   if (!text.trim()) throw new ParseError('לא הודבק כלום. מעתיקים את התשובה של Claude ולוחצים שוב.');
   // Try as is, then without trailing commas, then with “curly” quotes made straight.
   const attempts = [
@@ -209,7 +219,12 @@ export function parseClaudeProduct(text: string): ClaudeProduct {
   }
   if (lastError instanceof ParseError) throw lastError;
   if (lastError) throw new ParseError('ה-JSON בתשובה לא תקין, ולכן אי אפשר לקרוא אותו. אפשר לבקש מ-Claude: "please resend only the valid JSON code block".');
-  const r = obj(raw);
+  return obj(raw);
+}
+
+export function parseClaudeProduct(text: string): ClaudeProduct {
+  const r = readJsonAnswer(text);
+  if (str(r.schema) === ANALYSIS_SCHEMA) throw new ParseError('זו תשובה של ניתוח מעמיק, לא של מוצר. מדביקים אותה במסך "ניתוח מעמיק" בלשונית מעקב.');
   const schema = str(r.schema) ?? PRODUCT_SCHEMA;
   if (!schema.startsWith('hilaglows.product.')) throw new ParseError('זה לא נראה כמו תשובה לניתוח מוצר. האם הודבקה התשובה הנכונה?');
   if (schema !== PRODUCT_SCHEMA && !/^hilaglows\.product\.v1(\.|$)/.test(schema)) throw new ParseError('התשובה בפורמט של גרסה אחרת. כדאי להכין את ההוראות מחדש מהאפליקציה ולשלוח שוב.');

@@ -5,6 +5,8 @@ import { Field, Sheet } from '../components/ui';
 import { ActiveInfo } from '../components/ActiveInfo';
 import { ScanAnalysis } from '../components/ScanAnalysis';
 import { GrowText } from '../components/GrowText';
+import { EvalCard } from '../components/EvalCard';
+import { evaluateProduct } from '../logic/evaluate';
 import { ACTIVES, ACTIVE_BY_ID } from '../logic/kb';
 import { matchInci, productActiveIds } from '../logic/inci';
 import { CATEGORY_LABEL, newId } from '../logic/routine';
@@ -155,6 +157,12 @@ export function ProductSheet({ product, isNew, onClose, onScan }: { product: Pro
               </div>
             )}
           </dl>
+          {current.status !== 'wishlist' && data.products.some((x) => x.id === current.id) && (
+            <>
+              <h3>האם זה עובד?</h3>
+              <EvalCard product={current} ev={evaluateProduct(data, current.id)} showName={false} />
+            </>
+          )}
           {!current.startDate && current.status === 'active' && <p className="muted small">אין תאריך התחלה. כדאי להוסיף אותו בעריכה, כדי שאפשר יהיה לבדוק אם המוצר עוזר.</p>}
 
           <h3>רכיבים פעילים</h3>

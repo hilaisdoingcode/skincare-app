@@ -17,7 +17,7 @@ function db() {
 }
 
 export type KvKey = keyof AppData;
-const KEYS: KvKey[] = ['meta', 'profile', 'products', 'routine', 'overrides', 'logs', 'daily', 'weekly', 'cycle'];
+const KEYS: KvKey[] = ['meta', 'profile', 'products', 'routine', 'overrides', 'logs', 'daily', 'weekly', 'cycle', 'plans'];
 
 export async function kvSet<K extends KvKey>(key: K, value: AppData[K]) {
   await (await db()).put('kv', value, key);

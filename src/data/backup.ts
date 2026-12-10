@@ -4,7 +4,8 @@ import { normalizeData } from './defaults';
 export const APP = 'hilaglows';
 const FORMAT = 1;
 
-export type BackupKind = 'backup' | 'setup';
+/** plans: an addition file (planned changes + products), merged in without replacing anything. */
+export type BackupKind = 'backup' | 'setup' | 'plans';
 
 export interface BackupFile {
   app: string;
@@ -75,7 +76,7 @@ export function parseBackup(text: string): ParsedBackup {
   if (json?.app !== APP || !json.data || typeof json.data !== 'object') throw new Error(NOT_OURS);
   if ((json.format ?? 1) > FORMAT) throw new Error('הקובץ נוצר בגרסה חדשה יותר של האפליקציה. כדאי לרענן את האפליקציה ולנסות שוב.');
   return {
-    kind: json.kind === 'setup' ? 'setup' : 'backup',
+    kind: json.kind === 'setup' || json.kind === 'plans' ? json.kind : 'backup',
     exportedAt: json.exportedAt ?? '',
     data: normalizeData(json.data),
     photos: Array.isArray(json.photos) ? json.photos : [],

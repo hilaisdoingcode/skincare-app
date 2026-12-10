@@ -21,6 +21,7 @@ export const emptyData = (): AppData => ({
   daily: {},
   weekly: {},
   cycle: { periods: [], periodEnds: {} },
+  plans: [],
 });
 
 /** Fill in anything missing (older versions, backups, setup files). */
@@ -37,5 +38,6 @@ export function normalizeData(d: Partial<AppData>): AppData {
     daily: d.daily ?? {},
     weekly: d.weekly ?? {},
     cycle: { periods: d.cycle?.periods ?? [], periodEnds: d.cycle?.periodEnds ?? {} },
+    plans: Array.isArray(d.plans) ? d.plans : [],
   };
 }

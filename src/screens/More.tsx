@@ -239,7 +239,7 @@ function BackupPage({ onBack }: { onBack: () => void }) {
       </section>
       <section className="card">
         <h2>שחזור</h2>
-        <p className="muted small">שחזור מחליף את כל מה שיש באפליקציה עכשיו בנתונים מהקובץ. מכאן אפשר גם לטעון את קובץ ההגדרות.</p>
+        <p className="muted small">שחזור מחליף את כל מה שיש באפליקציה עכשיו בנתונים מהקובץ. מכאן אפשר גם לטעון את קובץ ההגדרות, או קובץ של שינויים מתוכננים (הוא רק מוסיף, ולא מחליף כלום).</p>
         <div className="row-btns">
           <button className="btn" onClick={pickFile}>
             בחירת קובץ
