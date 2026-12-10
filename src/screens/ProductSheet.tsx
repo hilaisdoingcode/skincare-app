@@ -6,6 +6,8 @@ import { ActiveInfo } from '../components/ActiveInfo';
 import { ScanAnalysis } from '../components/ScanAnalysis';
 import { GrowText } from '../components/GrowText';
 import { EvalCard } from '../components/EvalCard';
+import { PriceSection } from '../components/Prices';
+import { expiryOf, expiryText } from '../logic/expiry';
 import { evaluateProduct } from '../logic/evaluate';
 import { ACTIVES, ACTIVE_BY_ID } from '../logic/kb';
 import { matchInci, productActiveIds } from '../logic/inci';
@@ -24,9 +26,7 @@ export const blankProduct = (): Product => ({
   createdAt: new Date().toISOString(),
 });
 
-export function expiryOf(p: Product): string | null {
-  return p.openedDate && p.paoMonths ? addMonths(p.openedDate, p.paoMonths) : null;
-}
+
 
 /** Where a product is used in the weekly template, e.g. "בוקר: ראשון, שלישי". */
 export function usageText(p: Product, days: { am: string[]; pm: string[] }[]): string {
@@ -49,6 +49,7 @@ export function ProductSheet({ product, isNew, onClose, onScan }: { product: Pro
   const inciMatches = useMemo(() => (draft.inci ? matchInci(draft.inci) : []), [draft.inci]);
   const activeIds = productActiveIds(p);
   const expiry = expiryOf(p);
+  const wish = current.status === 'wishlist';
   const today = toDay();
 
   const save = () => {
@@ -150,13 +151,20 @@ export function ProductSheet({ product, isNew, onClose, onScan }: { product: Pro
             {expiry && (
               <div>
                 <dt>תוקף אחרי פתיחה</dt>
-                <dd className={expiry < today ? 'warn-text' : ''}>
-                  {fmtDate(expiry)}
-                  {expiry < today ? ' · עבר התוקף' : daysBetween(today, expiry) <= 30 ? ` · עוד ${fmtSpan(daysBetween(today, expiry))}` : ''}
+                <dd className={expiry.level === 'expired' ? 'warn-text' : ''}>
+                  {fmtDate(expiry.date)}
+                  {expiry.level !== 'ok' ? ` · ${expiryText(expiry)}` : ''}
                 </dd>
               </div>
             )}
           </dl>
+          {wish && data.products.some((x) => x.id === current.id) && (
+            <>
+              <h3>השוואת מחירים</h3>
+              <PriceSection product={current} />
+            </>
+          )}
+          {expiry?.level === 'expired' && <p className="flag">⏰ {expiryText(expiry)}. מוצר שפג תוקפו עלול לעבוד פחות טוב ולגרות. כדאי להחליף אותו, ואז לסמן אותו "נגמר".</p>}
           {current.status !== 'wishlist' && data.products.some((x) => x.id === current.id) && (
             <>
               <h3>האם זה עובד?</h3>
@@ -215,6 +223,12 @@ export function ProductSheet({ product, isNew, onClose, onScan }: { product: Pro
               <p className="pre">{p.notes}</p>
             </>
           )}
+          {!wish && data.products.some((x) => x.id === current.id) && (
+            <details className="inci-box" open={!!current.prices?.length || undefined}>
+              <summary>מחירים לקנייה הבאה</summary>
+              <PriceSection product={current} />
+            </details>
+          )}
         </>
       ) : (
         <div className="form">
@@ -269,7 +283,17 @@ export function ProductSheet({ product, isNew, onClose, onScan }: { product: Pro
               <input type="date" value={draft.openedDate ?? ''} max={today} onChange={(e) => up({ openedDate: e.target.value || undefined })} />
             </Field>
           </div>
-          <Field label="תוקף אחרי פתיחה (חודשים)" hint="המספר שעל סמל הצנצנת הפתוחה, למשל 12M">
+          <div className="field">
+            <span className="field-label">תוקף אחרי פתיחה (חודשים)</span>
+            <div className="chips">
+              {[3, 6, 12, 24].map((m) => (
+                <button key={m} type="button" className={`toggle-chip${draft.paoMonths === m ? ' on' : ''}`} onClick={() => up({ paoMonths: draft.paoMonths === m ? undefined : m })}>
+                  {m}M
+                </button>
+              ))}
+            </div>
+          </div>
+          <Field label="או מספר אחר" hint="המספר שעל סמל הצנצנת הפתוחה, למשל 12M">
             <input
               type="number"
               inputMode="numeric"

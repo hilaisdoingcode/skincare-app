@@ -32,7 +32,7 @@ export function startChange(data: Parts, changeId: string, opts: { toId?: string
   if ((c.kind === 'swap' || c.kind === 'add') && toId) {
     const to = products.find((p) => p.id === toId);
     const fresh = !to || to.status !== 'active' || !to.startDate;
-    products = patchProduct(products, toId, { status: 'active', stopDate: undefined, ...(fresh ? { startDate: today } : {}) });
+    products = patchProduct(products, toId, { status: 'active', stopDate: undefined, ...(fresh ? { startDate: today, openedDate: to?.openedDate ?? today } : {}) });
   }
   const plans = patchPlan(data.plans, changeId, { status: 'running', startDate: today, toId, routineBefore: data.routine });
   return { routine, products, plans };

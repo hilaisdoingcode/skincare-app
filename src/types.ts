@@ -40,6 +40,20 @@ export interface ProductActive {
   source?: string;
 }
 
+/** One price seen for a product (wishlist price comparison). */
+export interface PriceEntry {
+  id: string;
+  store: string;
+  /** In shekels. */
+  price: number;
+  /** Package size. */
+  amount: number;
+  unit: 'ml' | 'g';
+  /** When the price was seen. */
+  date: string;
+  url?: string;
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -59,6 +73,8 @@ export interface Product {
   /** Opened date + period after opening (months), for expiry. */
   openedDate?: string;
   paoMonths?: number;
+  /** Prices seen in stores, for comparison. */
+  prices?: PriceEntry[];
   notes?: string;
   createdAt: string;
 }

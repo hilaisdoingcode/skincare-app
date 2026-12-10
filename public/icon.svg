@@ -1,8 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#F2B8A2"/>
+  <rect width="512" height="512" fill="#012169"/>
   <!-- a drop of serum -->
-  <path d="M256 104 C 214 172 162 236 162 300 a94 94 0 0 0 188 0 C 350 236 298 172 256 104 Z" fill="#FFFFFF"/>
+  <path d="M256 120C218 182 170 240 170 300a86 86 0 0 0 172 0C342 240 294 182 256 120Z" fill="#EBE9E6"/>
   <!-- a small glow -->
-  <path d="M362 132 l10 26 26 10 -26 10 -10 26 -10 -26 -26 -10 26 -10 Z" fill="#FFFFFF"/>
-  <path d="M214 292 a46 46 0 0 0 30 52" fill="none" stroke="#F2B8A2" stroke-width="14" stroke-linecap="round"/>
+  <path d="M356 150l9 24 24 9-24 9-9 24-9-24-24-9 24-9Z" fill="#EBE9E6"/>
 </svg>

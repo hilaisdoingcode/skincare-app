@@ -24,6 +24,7 @@ function Shell() {
   const [morePage, setMorePage] = useState<MorePage>('menu');
   const [checkinPage, setCheckinPage] = useState<CheckinPage>('daily');
   const [routinePage, setRoutinePage] = useState<'week' | 'plans'>('week');
+  const [productToOpen, setProductToOpen] = useState<string | null>(null);
 
   if (!data.meta.setupDone) return <Welcome />;
 
@@ -51,11 +52,15 @@ function Shell() {
               setRoutinePage('plans');
               go('routine');
             }}
+            goProduct={(id) => {
+              setProductToOpen(id);
+              go('products');
+            }}
           />
         )}
         {tab === 'checkin' && <CheckIn page={checkinPage} setPage={setCheckinPage} onSaved={() => go('today')} />}
         {tab === 'routine' && <Routine page={routinePage} setPage={setRoutinePage} />}
-        {tab === 'products' && <Products />}
+        {tab === 'products' && <Products openId={productToOpen} onOpened={() => setProductToOpen(null)} />}
         {tab === 'more' && <More page={morePage} setPage={setMorePage} />}
       </main>
       <nav className="tabbar">

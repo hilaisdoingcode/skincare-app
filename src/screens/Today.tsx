@@ -8,6 +8,7 @@ import { checkSession } from '../logic/conflicts';
 import { fmtLong, fmtSpan, slotNow, toDay, weekday } from '../logic/dates';
 import { cycleOn, PHASE_LABEL, skinNote } from '../logic/cycle';
 import { weeklyStatus } from './WeeklyCheckin';
+import { expiring, expiryText } from '../logic/expiry';
 import type { CheckinPage } from './CheckIn';
 import { baselineInfo, CATEGORY_LABEL, daysSinceBackup, insertInOrder, sessionFor, sessionKey, tipFor } from '../logic/routine';
 
@@ -19,7 +20,17 @@ function greeting(d = new Date()) {
   return 'לילה טוב';
 }
 
-export function Today({ goBackup, goCheckin, goPlans }: { goBackup: () => void; goCheckin: (p: CheckinPage) => void; goPlans: () => void }) {
+export function Today({
+  goBackup,
+  goCheckin,
+  goPlans,
+  goProduct,
+}: {
+  goBackup: () => void;
+  goCheckin: (p: CheckinPage) => void;
+  goPlans: () => void;
+  goProduct: (id: string) => void;
+}) {
   const { data, toggleStep, setOverride } = useStore();
   const today = toDay();
   const [slot, setSlot] = useState<Slot>(slotNow());
@@ -42,6 +53,7 @@ export function Today({ goBackup, goCheckin, goPlans }: { goBackup: () => void; 
   const daily = data.daily[today];
   const weekly = weeklyStatus(data.weekly, today);
   const plans = useMemo(() => plansSummary(data, today), [data, today]);
+  const expiringNow = useMemo(() => expiring(data.products, today), [data.products, today]);
 
   return (
     <div className="page">
@@ -77,6 +89,14 @@ export function Today({ goBackup, goCheckin, goPlans }: { goBackup: () => void; 
           <span>השינוי הבא בתור מחכה לך ←</span>
         </button>
       )}
+      {expiringNow.map(({ p, e }) => (
+        <button key={p.id} className={`banner ${e.level === 'expired' ? 'expired' : 'backup'}`} onClick={() => goProduct(p.id)}>
+          <b>
+            ⏰ {p.short ?? p.name}: {expiryText(e)}
+          </b>
+          <span>{e.level === 'expired' ? 'כדאי להחליף אותו בחדש. לחיצה כאן ←' : 'כדאי לתכנן לקנות חדש. לחיצה כאן ←'}</span>
+        </button>
+      ))}
       {needBackup && (
         <button className="banner backup" onClick={goBackup}>
           <b>{sinceBackup == null ? 'עוד לא היה גיבוי' : `הגיבוי האחרון היה לפני ${fmtSpan(sinceBackup)}`}</b>

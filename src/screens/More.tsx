@@ -13,7 +13,7 @@ import { addDays, fmtDate, fmtSpan, toDay } from '../logic/dates';
 import { baselineInfo, BASELINE_DAYS, daysSinceBackup } from '../logic/routine';
 import { VERSION } from '../version';
 
-export type MorePage = 'menu' | 'profile' | 'cycle' | 'ingredients' | 'backup' | 'baseline' | 'about';
+export type MorePage = 'menu' | 'guide' | 'profile' | 'cycle' | 'ingredients' | 'backup' | 'baseline' | 'about';
 
 export function More({ page, setPage }: { page: MorePage; setPage: (p: MorePage) => void }) {
   const back = () => setPage('menu');
@@ -23,6 +23,7 @@ export function More({ page, setPage }: { page: MorePage; setPage: (p: MorePage)
   if (page === 'backup') return <BackupPage onBack={back} />;
   if (page === 'baseline') return <BaselinePage onBack={back} />;
   if (page === 'about') return <AboutPage onBack={back} />;
+  if (page === 'guide') return <GuidePage onBack={back} />;
   return <Menu setPage={setPage} />;
 }
 
@@ -32,6 +33,7 @@ function Menu({ setPage }: { setPage: (p: MorePage) => void }) {
   const b = baselineInfo(data.meta.baselineStart);
   const c = cycleOn(data.cycle.periods, toDay(), data.cycle.periodEnds);
   const rows: { page: MorePage; title: string; sub: string; icon: string }[] = [
+    { page: 'guide', title: 'מדריך קצר', sub: 'איך משתמשים באפליקציה', icon: '📖' },
     { page: 'profile', title: 'פרופיל העור', sub: data.profile.skinType || 'סוג עור, מטרות ורגישויות', icon: '🧴' },
     { page: 'cycle', title: 'מחזור', sub: c ? `${PHASE_LABEL[c.phase]} · יום ${c.day}` : data.cycle.periods.length ? 'אין מחזור קרוב' : 'עוד אין תאריכים', icon: '🌸' },
     { page: 'ingredients', title: 'ספריית רכיבים', sub: `${ACTIVES.length} רכיבים פעילים ומשפחות`, icon: '🔬' },
@@ -299,10 +301,81 @@ function AboutPage({ onBack }: { onBack: () => void }) {
         </p>
         <p>האפליקציה עובדת בלי אינטרנט, וכל הנתונים נשמרים רק באייפון שלך.</p>
         <p>
-          מאגר הרכיבים נכתב מידע דרמטולוגי כללי ומקובל. לקריאה מעמיקה על כל רכיב יש קישור למילון באתר של דקל.
+          מאגר הרכיבים נכתב לפי מידע דרמטולוגי כללי ומקובל. לקריאה מעמיקה על כל רכיב יש קישור למילון באתר של דקל.
         </p>
         <Disclaimer />
       </section>
+    </div>
+  );
+}
+
+const GUIDE: { title: string; steps: string[] }[] = [
+  {
+    title: 'כל יום (פחות מדקה)',
+    steps: [
+      'במסך "היום" מסמנים וי על כל צעד בשגרה, בבוקר ובערב. האפליקציה יודעת לבד איזו שגרה מתאימה לאיזה יום.',
+      'ממלאים את הצ׳ק-אין היומי: כמה פצעונים, איך העור נראה, שינה ולחץ. לוקח פחות מ-30 שניות.',
+      'אם מופיע באנר למעלה (תוקף, גיבוי, שינוי מתוכנן), לוחצים עליו כדי לטפל בו.',
+    ],
+  },
+  {
+    title: 'פעם בשבוע',
+    steps: [
+      'בלשונית "מעקב" ← "שבועי" ממלאים צ׳ק-אין שבועי ומצלמים תמונה באותו אור ובאותה זווית.',
+      'ב"מגמות" רואים גרף לכל מדד, ובחלק "מה עובד?" רואים מה כל מוצר עושה.',
+    ],
+  },
+  {
+    title: 'מוצר חדש: סריקה',
+    steps: [
+      'בלשונית "מוצרים" לוחצים "📷 סריקה" ומצלמים את רשימת הרכיבים על האריזה.',
+      'מקבלים בדיקה מהירה: רכיבים פעילים, מה עלול לסתום נקבוביות, ואיפה המוצר יכול להיכנס לשגרה.',
+      'לבדיקה מעמיקה: מעתיקים את ההוראות, מדביקים ב-Claude, ומדביקים את התשובה בחזרה באפליקציה.',
+      'אפשר לשמור את המוצר לרשימת המשאלות ולרשום בו מחירים מחנויות שונות. האפליקציה תראה איפה הכי משתלם.',
+    ],
+  },
+  {
+    title: 'שינויים וניסויים',
+    steps: [
+      'בלשונית "שגרה" ← "שינויים מתוכננים" יש תור של שינויים. משנים רק דבר אחד בכל פעם, כדי לדעת מה באמת עזר.',
+      'כשאפשר להתחיל את השינוי הבא, מסך "היום" מזכיר. האפליקציה מחליפה את המוצר בשגרה בשבילך.',
+      'בסוף השינוי רואים את התוצאות, ובוחרים להשאיר אותו או לחזור למה שהיה.',
+    ],
+  },
+  {
+    title: 'גיבוי (חשוב!)',
+    steps: [
+      'הנתונים נשמרים רק באייפון. פעם בחודש: "עוד" ← "גיבוי ושחזור" ← "שמירת גיבוי", ושומרים ב-iCloud Drive.',
+      'אם מחליפים טלפון או שמשהו נמחק: "בחירת קובץ" באותו מסך ובוחרים את הגיבוי האחרון.',
+    ],
+  },
+  {
+    title: 'לבקש שינויים באפליקציה',
+    steps: [
+      'במחשב פותחים את Claude, בלשונית Code, בתיקייה skincare-app.',
+      'כותבים במילים פשוטות מה רוצים לשנות או להוסיף, ומבקשים לפרסם.',
+      'אחרי הפרסום סוגרים את האפליקציה באייפון לגמרי ופותחים שוב, כדי שתתעדכן.',
+      'כדאי לשמור גיבוי לפני שינוי גדול.',
+    ],
+  },
+];
+
+function GuidePage({ onBack }: { onBack: () => void }) {
+  return (
+    <div className="page">
+      <PageHeader title="מדריך קצר" onBack={onBack} />
+      <div className="guide">
+        {GUIDE.map((g, i) => (
+          <details key={g.title} className="card guide-part" open={i === 0 || undefined}>
+            <summary>{g.title}</summary>
+            <ol>
+              {g.steps.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ol>
+          </details>
+        ))}
+      </div>
     </div>
   );
 }

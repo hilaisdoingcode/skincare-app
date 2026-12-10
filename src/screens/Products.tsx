@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Product, ProductStatus } from '../types';
 import { useStore } from '../store';
 import { PageHeader, Segmented } from '../components/ui';
@@ -7,14 +7,23 @@ import { productActiveIds } from '../logic/inci';
 import { CATEGORY_LABEL, CATEGORY_ORDER } from '../logic/routine';
 import { daysBetween, fmtMonth, fmtSpan, toDay } from '../logic/dates';
 import { savedScan, Scan } from './Scan';
-import { blankProduct, expiryOf, ProductSheet, STATUS_LABEL, usageText } from './ProductSheet';
+import { blankProduct, ProductSheet, STATUS_LABEL, usageText } from './ProductSheet';
+import { expiryOf } from '../logic/expiry';
+import { bestPriceText } from '../components/Prices';
 
 type Filter = ProductStatus | 'all';
 
-export function Products() {
+export function Products({ openId, onOpened }: { openId?: string | null; onOpened?: () => void }) {
   const { data } = useStore();
   const [filter, setFilter] = useState<Filter>('active');
-  const [open, setOpen] = useState<{ p: Product; isNew?: boolean } | null>(null);
+  const [open, setOpen] = useState<{ p: Product; isNew?: boolean } | null>(() => {
+    const p = openId ? data.products.find((x) => x.id === openId) : undefined;
+    return p ? { p } : null;
+  });
+  // Clear the request after the first render (not during it).
+  useEffect(() => {
+    if (openId) onOpened?.();
+  }, [openId, onOpened]);
   const [scan, setScan] = useState<{ targetId?: string } | null>(null);
   const pending = scan ? null : savedScan();
   const today = toDay();
@@ -86,13 +95,16 @@ export function Products() {
                   {p.startDate ? `מאז ${fmtMonth(p.startDate)} (${fmtSpan(daysBetween(p.startDate, p.stopDate ?? today))})` : 'בלי תאריך התחלה'}
                   {p.status === 'active' && ` · ${usageText(p, data.routine.days)}`}
                 </div>
-                {(unverified || !p.inci || clog || (expiry && daysBetween(today, expiry) <= 30)) && (
+                {p.status === 'wishlist' && (
+                  <div className={`small ${p.prices?.length ? 'price-line' : 'muted'}`}>{bestPriceText(p) ?? 'עוד אין מחירים להשוואה'}</div>
+                )}
+                {(unverified || !p.inci || clog || (expiry && expiry.level !== 'ok')) && (
                   <div className="prod-flags">
                     {!p.inci && <span>📋 רשימת רכיבים עוד לא הוזנה</span>}
                     {p.inci && unverified && <span>חלק מהרכיבים לא אומתו</span>}
                     {clog && <span>⚠️ רכיב שעלול לסתום נקבוביות</span>}
-                    {expiry && expiry < today && <span className="warn-text">⏰ עבר התוקף</span>}
-                    {expiry && expiry >= today && daysBetween(today, expiry) <= 30 && <span>⏰ התוקף נגמר בקרוב</span>}
+                    {expiry?.level === 'expired' && <span className="warn-text">⏰ עבר התוקף</span>}
+                    {expiry?.level === 'soon' && <span>⏰ התוקף נגמר בקרוב</span>}
                   </div>
                 )}
               </button>
