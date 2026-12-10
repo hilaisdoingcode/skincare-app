@@ -4,6 +4,7 @@ import { useStore } from '../store';
 import { Field, Sheet } from '../components/ui';
 import { ScanAnalysis } from '../components/ScanAnalysis';
 import { ClaudeResult } from '../components/ClaudeResult';
+import { GrowText } from '../components/GrowText';
 import { AddToRoutine } from '../components/AddToRoutine';
 import { buildProductPrompt, CLAUDE_URL, parseClaudeProduct, suggestedDays, ParseError, toProduct, type ClaudeProduct } from '../logic/claude';
 import { fuzzyInci, matchInci } from '../logic/inci';
@@ -182,7 +183,7 @@ export function Scan({ targetId, onClose }: { targetId?: string; onClose: () => 
 
         <section>
           <Field label="רשימת הרכיבים" hint="אפשר לתקן כאן טעויות בזיהוי, או להדביק טקסט שהעתקת מהתמונה באייפון.">
-            <textarea dir="ltr" rows={6} value={draft.text} placeholder="Aqua, Glycerin, Niacinamide, …" onChange={(e) => up({ text: e.target.value })} />
+            <GrowText dir="ltr" rows={4} value={draft.text} placeholder="Aqua, Glycerin, Niacinamide, …" onChange={(e) => up({ text: e.target.value })} />
           </Field>
           {typos.map((t) => (
             <div key={t.ingredient} className="typo">
@@ -275,7 +276,7 @@ export function Scan({ targetId, onClose }: { targetId?: string; onClose: () => 
             </Field>
           )}
           <Field label="התשובה של Claude">
-            <textarea dir="ltr" rows={4} value={draft.answer} placeholder="```json { … } ```" onChange={(e) => up({ answer: e.target.value })} />
+            <GrowText dir="ltr" rows={3} maxRows={8} value={draft.answer} placeholder="```json { … } ```" onChange={(e) => up({ answer: e.target.value })} />
           </Field>
           <div className="row-btns">
             <button className="btn" onClick={pasteAnswer}>
@@ -293,6 +294,12 @@ export function Scan({ targetId, onClose }: { targetId?: string; onClose: () => 
         {r && (
           <section>
             <ClaudeResult r={r} />
+            {inci.length < 8 && (
+              <>
+                <h3>בדיקה מול השגרה שלך</h3>
+                <ScanAnalysis product={{ ...toProduct(r, target), id: target?.id ?? 'scan' }} placementOnly />
+              </>
+            )}
             <div className="scan-actions">
               {target ? (
                 <button

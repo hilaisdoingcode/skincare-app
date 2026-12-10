@@ -12,7 +12,7 @@ const LETTERS = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
 const DOT: Record<SlotResult['level'], string> = { ok: '✓', info: '✓', caution: '!', avoid: '✕' };
 
 /** Local analysis of a (scanned) product against the knowledge base and the current routine. */
-export function ScanAnalysis({ product }: { product: Product }) {
+export function ScanAnalysis({ product, placementOnly }: { product: Product; placementOnly?: boolean }) {
   const { data } = useStore();
   const [open, setOpen] = useState<string | null>(null);
   const ids = productActiveIds(product);
@@ -45,9 +45,11 @@ export function ScanAnalysis({ product }: { product: Product }) {
       else problems.set(k, { level: i.level, title: i.title, detail: i.detail, days: [day] });
     }
   const baseline = baselineInfo(data.meta.baselineStart);
+  const inUse = product.status === 'active';
 
   return (
     <div className="analysis">
+      {!placementOnly && (
       <section>
         <h3>רכיבים פעילים שזוהו</h3>
         {ids.length === 0 ? (
@@ -75,8 +77,9 @@ export function ScanAnalysis({ product }: { product: Product }) {
           </ul>
         )}
       </section>
+      )}
 
-      {pl.poreCloggers.length > 0 && (
+      {!placementOnly && pl.poreCloggers.length > 0 && (
         <p className="flag">
           ⚠️ יש כאן {pl.poreCloggers.map((id) => ACTIVE_BY_ID[id].he).join(', ')}: רכיבים שעלולים לסתום נקבוביות אצל חלק מבעלי עור עם נטייה לאקנה. לא אצל כולם, אבל כדאי לשים לב.
         </p>
@@ -88,9 +91,9 @@ export function ScanAnalysis({ product }: { product: Product }) {
           {pl.goalsHelped.length
             ? `עשוי לעזור ל: ${pl.goalsHelped.map((g) => CONCERN_LABEL[g]).join(', ')}.`
             : 'לא נמצאו רכיבים שעוזרים ישירות למטרות שלך.'}
-          {pl.irritation >= 2 && ' יש בו חומר פעיל חזק, אז מתחילים לאט: פעמיים בשבוע, ומעלים רק אם העור מגיב טוב.'}
+          {!inUse && pl.irritation >= 2 && ' יש בו חומר פעיל חזק, אז מתחילים לאט: פעמיים בשבוע, ומעלים רק אם העור מגיב טוב.'}
         </p>
-        {pl.sameCategory.length > 0 && (
+        {!inUse && pl.sameCategory.length > 0 && (
           <p className="muted small">כבר יש לך בשגרה מוצר מאותו סוג: {pl.sameCategory.map((p) => p.name).join(', ')}. אולי הוא יבוא במקומו, ולא בנוסף.</p>
         )}
       </section>
@@ -125,7 +128,7 @@ export function ScanAnalysis({ product }: { product: Product }) {
         ))}
       </section>
 
-      {baseline?.active && <p className="banner baseline small">כרגע תקופת הבסיס (נשארו {baseline.daysLeft} ימים). מוצר חדש כדאי להכניס רק אחריה, ואחד בכל פעם.</p>}
+      {baseline?.active && product.status !== 'active' && <p className="banner baseline small">כרגע תקופת הבסיס (נשארו {baseline.daysLeft} ימים). מוצר חדש כדאי להכניס רק אחריה, ואחד בכל פעם.</p>}
     </div>
   );
 }

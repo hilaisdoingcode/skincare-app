@@ -1,15 +1,20 @@
 import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
+let openSheets = 0;
+
+/** Lock the page behind sheets; counted, so the order in which sheets close never matters. */
+function lockPage() {
+  openSheets++;
+  document.documentElement.classList.add('sheet-open');
+  return () => {
+    openSheets = Math.max(0, openSheets - 1);
+    if (openSheets === 0) document.documentElement.classList.remove('sheet-open');
+  };
+}
+
 export function Sheet({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode }) {
-  useEffect(() => {
-    if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, [open]);
+  useEffect(() => (open ? lockPage() : undefined), [open]);
   if (!open) return null;
   // Rendered on <body>, so page animations (transforms) never trap it under the tab bar.
   return createPortal(

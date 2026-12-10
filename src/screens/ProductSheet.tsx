@@ -3,6 +3,8 @@ import type { Category, Product, ProductActive, ProductStatus } from '../types';
 import { useStore } from '../store';
 import { Field, Sheet } from '../components/ui';
 import { ActiveInfo } from '../components/ActiveInfo';
+import { ScanAnalysis } from '../components/ScanAnalysis';
+import { GrowText } from '../components/GrowText';
 import { ACTIVES, ACTIVE_BY_ID } from '../logic/kb';
 import { matchInci, productActiveIds } from '../logic/inci';
 import { CATEGORY_LABEL, newId } from '../logic/routine';
@@ -37,6 +39,7 @@ export function ProductSheet({ product, isNew, onClose, onScan }: { product: Pro
   const [editing, setEditing] = useState(!!isNew);
   const [draft, setDraft] = useState<Product>(product);
   const [openActive, setOpenActive] = useState<string | null>(null);
+  const [showFit, setShowFit] = useState(false);
   const current = data.products.find((x) => x.id === product.id) ?? product;
   const p = editing ? draft : current;
   const up = (patch: Partial<Product>) => setDraft((d) => ({ ...d, ...patch }));
@@ -155,7 +158,7 @@ export function ProductSheet({ product, isNew, onClose, onScan }: { product: Pro
           {!current.startDate && current.status === 'active' && <p className="muted small">אין תאריך התחלה. כדאי להוסיף אותו בעריכה, כדי שאפשר יהיה לבדוק אם המוצר עוזר.</p>}
 
           <h3>רכיבים פעילים</h3>
-          {activeIds.length === 0 && <p className="muted">עוד לא ידוע. אפשר להדביק את רשימת הרכיבים בעריכה (או לסרוק אותה, בשלב 4).</p>}
+          {activeIds.length === 0 && <p className="muted">עוד לא ידוע. אפשר להדביק את רשימת הרכיבים בעריכה (או לסרוק אותה עם "📷 סריקת התווית").</p>}
           <ul className="active-list">
             {activeIds.map((id) => {
               const a = ACTIVE_BY_ID[id];
@@ -184,6 +187,14 @@ export function ProductSheet({ product, isNew, onClose, onScan }: { product: Pro
               );
             })}
           </ul>
+          {activeIds.length > 0 && (
+            <>
+              <button className="btn ghost" onClick={() => setShowFit(!showFit)}>
+                🗓️ {showFit ? 'הסתרת הבדיקה' : 'באילו ימים זה מתאים בשגרה?'}
+              </button>
+              {showFit && <ScanAnalysis product={current} placementOnly />}
+            </>
+          )}
           {p.inci && (
             <details className="inci-box">
               <summary>רשימת רכיבים מלאה</summary>
@@ -262,7 +273,7 @@ export function ProductSheet({ product, isNew, onClose, onScan }: { product: Pro
           </Field>
 
           <Field label="רשימת רכיבים (INCI)" hint="מדביקים את הרשימה מהאריזה. הרכיבים הפעילים יזוהו לבד.">
-            <textarea value={draft.inci ?? ''} onChange={(e) => up({ inci: e.target.value || undefined })} dir="ltr" rows={4} placeholder="Aqua, Glycerin, Niacinamide, …" />
+            <GrowText value={draft.inci ?? ''} onChange={(e) => up({ inci: e.target.value || undefined })} dir="ltr" rows={4} placeholder="Aqua, Glycerin, Niacinamide, …" />
           </Field>
           {inciMatches.length > 0 && (
             <div className="chips">
