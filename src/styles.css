@@ -545,19 +545,18 @@ details.inci-box > .prices { margin-top: 10px; }
   --glow: rgba(1, 33, 105, 0.28);
   --pearl: linear-gradient(155deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 42%);
 }
-/* A warm golden glow across the whole top of every screen. */
+/* A soft warm-gold glow along the top edge of every screen. */
 body::before {
   content: '';
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  height: 58vh;
+  height: 12vh;
   pointer-events: none;
   z-index: -1;
-  background:
-    radial-gradient(120% 100% at 50% 0%, rgba(250, 214, 120, 0.5) 0%, rgba(252, 228, 160, 0.28) 38%, rgba(255, 244, 214, 0) 72%),
-    linear-gradient(180deg, rgba(248, 210, 110, 0.32) 0%, rgba(255, 255, 255, 0) 100%);
+  /* Barely-there warm gold at the very top, fading to white within the top eighth. */
+  background: linear-gradient(180deg, rgba(240, 205, 130, 0.26) 0%, rgba(244, 218, 160, 0.12) 45%, rgba(255, 255, 255, 0) 100%);
 }
 html, body { background: transparent; }
 html { background: var(--bg); }
