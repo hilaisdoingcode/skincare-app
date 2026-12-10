@@ -66,7 +66,6 @@ describe('parseClaudeProduct', () => {
 
   it('gives friendly Hebrew errors', () => {
     expect(() => parseClaudeProduct('')).toThrow(/לא הודבק/);
-    expect(() => parseClaudeProduct('{"product": {}}')).toThrow(/שם המוצר/);
     expect(() => parseClaudeProduct('{"schema": "something.else", "product": {"name": "x"}}')).toThrow(/ניתוח מוצר/);
     expect(() => parseClaudeProduct('```json\n{"product": {"name": "x" "brand": 1}}\n```')).toThrow(/לא תקין/);
   });
@@ -108,6 +107,17 @@ describe('buildProductPrompt', () => {
     const withList = buildProductPrompt(d, '2026-12-10', { name: 'X', inci: 'Aqua, Glycerin' });
     expect(withList).toContain('Aqua, Glycerin');
     expect(withList).not.toContain('attached a photo');
+  });
+  it('works from the ingredient list alone, without a name', () => {
+    const text = buildProductPrompt(emptyData(), '2026-12-10', { inci: 'Aqua, Glycerin, Niacinamide' });
+    expect(text).toContain("I don't know the product's name.");
+    expect(text).toContain('Aqua, Glycerin, Niacinamide');
+    expect(text).not.toContain('attached a photo');
+    expect(text).toContain('"product.name": always filled');
+  });
+  it('keeps an answer that has no product name', () => {
+    const r = parseClaudeProduct(JSON.stringify({ schema: PRODUCT_SCHEMA, product: { category: 'serum' }, inci: ['Aqua'], summary_he: 'x' }));
+    expect(r.product.name).toBe('מוצר חדש');
   });
 });
 

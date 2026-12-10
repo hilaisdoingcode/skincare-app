@@ -26,7 +26,7 @@ interface Draft {
   source?: 'photo' | 'db';
   /** Shown next to actives that came from the list, until checked against the box. */
   sourceName?: string;
-  mode?: FindMode;
+  mode?: FindMode | 'barcode';
 }
 
 const KEY = 'hilaglows.scan';
@@ -51,7 +51,8 @@ export function Scan({ targetId, onClose, onSaved }: { targetId?: string; onClos
     return { targetId, name: '', category: target?.category ?? 'serum', text: '', answer: '' };
   });
   const up = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
-  const mode: FindMode = draft.mode ?? (target ? 'photo' : 'barcode');
+  // Barcode scanning was removed; an old saved draft in that mode opens on the name search.
+  const mode: FindMode = draft.mode === 'photo' || draft.mode === 'name' ? draft.mode : target ? 'photo' : 'name';
   const [round, setRound] = useState(0);
   const [query, setQuery] = useState(target ? [target.brand, target.name].filter(Boolean).join(' ') : '');
   const fromDb = draft.source === 'db';
@@ -187,6 +188,10 @@ export function Scan({ targetId, onClose, onSaved }: { targetId?: string; onClos
   };
 
   const copyPrompt = async () => {
+    if (!canAskClaude) {
+      alert('כדי ש-Claude יוכל לעזור, צריך לפחות אחד מאלה: שם המוצר, רשימת הרכיבים, או צילום של התווית.');
+      return;
+    }
     const text = buildProductPrompt(data, undefined, claudeSource);
     try {
       await navigator.clipboard.writeText(text);
@@ -216,11 +221,12 @@ export function Scan({ targetId, onClose, onSaved }: { targetId?: string; onClos
     }
   };
 
-  // No photo to attach: Claude works from the database list, or finds the list by the name.
+  // Whatever we have goes into the instructions: the ingredient list (read, pasted or found), the name, or both.
+  // Only when there's neither does Claude need a photo of the label.
   const productName = target ? target.name : draft.name.trim();
   const productBrand = target ? target.brand : draft.brand;
-  const claudeSource =
-    fromDb && inci.length ? { name: productName || 'Unknown product', brand: productBrand, inci: draft.text } : !inci.length && productName && mode !== 'photo' ? { name: productName, brand: productBrand } : undefined;
+  const claudeSource = inci.length ? { name: productName, brand: productBrand, inci: draft.text } : productName ? { name: productName, brand: productBrand } : undefined;
+  const canAskClaude = !!claudeSource || !!image;
   const pasteInci = async () => {
     try {
       const t = await navigator.clipboard.readText();
@@ -243,12 +249,11 @@ export function Scan({ targetId, onClose, onSaved }: { targetId?: string; onClos
             value={mode}
             onChange={(m) => up({ mode: m })}
             options={[
-              { value: 'barcode', label: 'ברקוד' },
               { value: 'name', label: 'שם המוצר' },
               { value: 'photo', label: 'צילום הרכיבים' },
             ]}
           />
-          {mode !== 'photo' && <FindProduct key={round} mode={mode} setMode={(m) => up({ mode: m })} query={query} setQuery={setQuery} onFound={onFound} />}
+          {mode !== 'photo' && <FindProduct key={round} setMode={(m) => up({ mode: m })} query={query} setQuery={setQuery} onFound={onFound} />}
         </section>
         {mode === 'photo' && (
         <section>
@@ -333,8 +338,9 @@ export function Scan({ targetId, onClose, onSaved }: { targetId?: string; onClos
           <p className="small">
             {claudeSource && !claudeSource.inci
               ? 'אין רשימת רכיבים? Claude ימצא אותה לפי שם המוצר, יבדוק מה מתאים לעור שלך ולמוצרים שכבר יש לך, וימליץ איך ומתי להשתמש.'
-              : 'Claude יקרא את הרכיבים, יבדוק מה מתאים לעור שלך ולמוצרים שכבר יש לך, וימליץ איך ומתי להשתמש.'}
+              : 'Claude יקרא את הרכיבים, יבדוק מה מתאים לעור שלך ולמוצרים שכבר יש לך, וימליץ איך ומתי להשתמש. גם בלי שם המוצר.'}
           </p>
+          {!canAskClaude && <p className="flag">קודם צריך לפחות אחד מאלה: שם המוצר, רשימת הרכיבים, או צילום של התווית.</p>}
           <ol className="steps">
             <li>
               <button className="btn small primary" onClick={copyPrompt}>

@@ -2,7 +2,7 @@ import type { Category } from '../types';
 
 /**
  * Finding a product's ingredient list in Open Beauty Facts: a free, open database of cosmetics
- * filled in by volunteers (no account or key). Only the barcode or the typed name is sent.
+ * filled in by volunteers (no account or key). Only the typed name is sent.
  */
 
 export interface FoundProduct {
@@ -17,12 +17,6 @@ export interface FoundProduct {
 
 const OBF = 'https://world.openbeautyfacts.org';
 const FIELDS = 'code,product_name,product_name_en,brands,quantity,ingredients_text,ingredients_text_en,categories_tags,product_type';
-
-/** Digits only; a real product barcode has 8 to 14. */
-export function normalizeBarcode(s: string): string | null {
-  const d = s.replace(/\D/g, '');
-  return d.length >= 8 && d.length <= 14 ? d : null;
-}
 
 /** Best guess of the product type from its database categories and name. */
 export function guessCategory(text: string): Category | undefined {
@@ -93,12 +87,6 @@ async function getJson(url: string): Promise<Raw> {
   }
   if (!r.ok && r.status !== 404) throw new LookupError('המאגר לא זמין כרגע. אפשר לנסות שוב עוד רגע, או לצלם את רשימת הרכיבים.');
   return (await r.json()) as Raw;
-}
-
-/** Look up a barcode. Null when the database doesn't know it. */
-export async function findByBarcode(code: string): Promise<FoundProduct | null> {
-  const j = await getJson(`${OBF}/api/v3/product/${code}?product_type=all&fields=${FIELDS}`);
-  return fromObf(j.product as Raw | undefined, code);
 }
 
 /** Search by name (and brand). */

@@ -77,9 +77,9 @@ export function profileText(p: AppData['profile']): string {
 - Allergies / sensitivities: ${p.allergies || 'none known'}${p.notes ? `\n- Notes: ${p.notes}` : ''}`;
 }
 
-/** Where the product info comes from, when it isn't a photo I attach: a database list, or only the name. */
+/** What I give Claude instead of a photo: the ingredient list (read, pasted or found) and/or the name. */
 export interface ProductSource {
-  name: string;
+  name?: string;
   brand?: string;
   inci?: string;
 }
@@ -87,16 +87,17 @@ export interface ProductSource {
 /** The prompt for "analyze this product label for me". */
 export function buildProductPrompt(data: Pick<AppData, 'profile' | 'routine' | 'products'>, today = toDay(), source?: ProductSource): string {
   const p = data.profile;
-  const what = source ? `"${source.name}"${source.brand ? ` by ${source.brand}` : ''}` : '';
+  const named = source?.name?.trim();
+  const what = named ? `The product is "${named}"${source?.brand ? ` by ${source.brand}` : ''}.` : "I don't know the product's name.";
   const intro = !source
     ? "I attached a photo of the product's ingredient list (and maybe the front of the package)."
     : source.inci
-      ? `The product is ${what}. Its ingredient list, from an open product database (it may have small errors or be an older version):\n${source.inci}`
-      : `The product is ${what}. I don't have its ingredient list.`;
+      ? `${what} Its ingredient list (read from the label or copied from a website, so it may have small errors):\n${source.inci}`
+      : `${what} I don't have its ingredient list.`;
   const step1 = !source
     ? 'Read the full INCI list from the photo (fix obvious reading errors).'
     : source.inci
-      ? 'Check the INCI list above (fix obvious errors) and return it in "inci".'
+      ? `Check the INCI list above (fix obvious errors) and return it in "inci".${named ? '' : ' If you recognize the product from it, say which one.'}`
       : 'Give the current full INCI list of this product as published by the brand or major retailers. If you are not sure, or there are several versions, say so in "summary_he", and put in "inci" only what you are reasonably sure of.';
   return `You are helping me evaluate a skincare product for my personal skincare app. ${intro}
 
@@ -125,6 +126,7 @@ ${routineText(data)}
 ## Answer format (strict)
 Reply with ONLY one JSON code block (\`\`\`json … \`\`\`), no text before or after it, matching this schema exactly:
 - "schema": always "${PRODUCT_SCHEMA}"
+- "product.name": always filled. If you don't know the exact product, give a short descriptive English name (for example "Niacinamide serum").
 - "product.category": one of ${CATEGORIES.map((c) => `"${c}"`).join(', ')}
 - "actives[].id": when it matches, one of these ids from my app, otherwise omit "id": ${ACTIVES.map((a) => a.id).join(', ')}
 - "suitability.verdict": "great" | "good" | "caution" | "avoid"
@@ -248,8 +250,8 @@ export function parseClaudeProduct(text: string): ClaudeProduct {
   if (schema !== PRODUCT_SCHEMA && !/^hilaglows\.product\.v1(\.|$)/.test(schema)) throw new ParseError('התשובה בפורמט של גרסה אחרת. כדאי להכין את ההוראות מחדש מהאפליקציה ולשלוח שוב.');
 
   const product = obj(r.product);
-  const name = str(product.name);
-  if (!name) throw new ParseError('בתשובה חסר שם המוצר. אפשר לבקש מ-Claude לשלוח שוב את ה-JSON המלא.');
+  // A missing name shouldn't lose the whole analysis: it can be renamed later.
+  const name = str(product.name) ?? 'מוצר חדש';
 
   const inci = arr(r.inci)
     .map((x) => str(x))
