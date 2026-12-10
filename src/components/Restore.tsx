@@ -1,0 +1,78 @@
+import { useRef, useState, type ReactNode } from 'react';
+import { useStore } from '../store';
+import { parseBackup, type ParsedBackup } from '../data/backup';
+import { toDay } from '../logic/dates';
+import { Sheet } from './ui';
+
+/** Load a backup or a setup file, from a file or from pasted text. */
+export function useRestore(onDone?: () => void) {
+  const { get, replaceAll, toast } = useStore();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasted, setPasted] = useState('');
+
+  const apply = async (b: ParsedBackup): Promise<boolean> => {
+    const current = get();
+    const hasData = current.products.length > 0;
+    const what = b.kind === 'setup' ? `קובץ ההגדרות (${b.data.products.length} מוצרים)` : `הגיבוי (${b.data.products.length} מוצרים)`;
+    if (hasData && !confirm(`לטעון את ${what}? כל מה שיש באפליקציה עכשיו יוחלף.`)) return false;
+    const today = toDay();
+    const data = {
+      ...b.data,
+      meta: {
+        ...b.data.meta,
+        installedAt: current.meta.installedAt,
+        setupDone: true,
+        // A setup file starts the 3-week baseline today.
+        baselineStart: b.kind === 'setup' ? (b.data.meta.baselineStart ?? today) : b.data.meta.baselineStart,
+        lastBackupAt: b.kind === 'setup' ? current.meta.lastBackupAt : b.data.meta.lastBackupAt,
+      },
+    };
+    await replaceAll(data);
+    toast(b.kind === 'setup' ? 'קובץ ההגדרות נטען ✓' : 'הגיבוי שוחזר ✓');
+    onDone?.();
+    return true;
+  };
+
+  const fromFile = async (file: File) => {
+    try {
+      await apply(parseBackup(await file.text()));
+    } catch (e) {
+      alert((e as Error).message);
+    }
+  };
+
+  const fromPaste = async () => {
+    try {
+      if (await apply(parseBackup(pasted))) {
+        setPasteOpen(false);
+        setPasted('');
+      }
+    } catch (e) {
+      alert((e as Error).message);
+    }
+  };
+
+  const hidden: ReactNode = (
+    <>
+      <input
+        ref={fileRef}
+        type="file"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (f) void fromFile(f);
+        }}
+      />
+      <Sheet open={pasteOpen} onClose={() => setPasteOpen(false)} title="טעינה מטקסט מודבק">
+        <textarea className="paste-box" placeholder="מדביקים כאן את כל הטקסט של הגיבוי או של קובץ ההגדרות" value={pasted} onChange={(e) => setPasted(e.target.value)} dir="ltr" />
+        <button className="btn primary" disabled={!pasted.trim()} onClick={fromPaste}>
+          טעינה
+        </button>
+      </Sheet>
+    </>
+  );
+
+  return { pickFile: () => fileRef.current?.click(), openPaste: () => setPasteOpen(true), hidden };
+}

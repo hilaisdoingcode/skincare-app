@@ -1,0 +1,215 @@
+import { useMemo, useState } from 'react';
+import type { Product, Slot } from '../types';
+import { useStore } from '../store';
+import { Disclaimer, Segmented, Sheet } from '../components/ui';
+import { IssueList } from '../components/Issues';
+import { checkSession } from '../logic/conflicts';
+import { fmtLong, fmtSpan, slotNow, toDay, weekday } from '../logic/dates';
+import { baselineInfo, CATEGORY_LABEL, daysSinceBackup, insertInOrder, sessionFor, sessionKey, tipFor } from '../logic/routine';
+
+function greeting(d = new Date()) {
+  const h = d.getHours();
+  if (h >= 5 && h < 12) return 'בוקר טוב';
+  if (h >= 12 && h < 17) return 'צהריים טובים';
+  if (h >= 17 && h < 22) return 'ערב טוב';
+  return 'לילה טוב';
+}
+
+export function Today({ goBackup }: { goBackup: () => void }) {
+  const { data, toggleStep, setOverride } = useStore();
+  const today = toDay();
+  const [slot, setSlot] = useState<Slot>(slotNow());
+  const [editOpen, setEditOpen] = useState(false);
+
+  const byId = useMemo(() => Object.fromEntries(data.products.map((p) => [p.id, p])), [data.products]);
+  const session = sessionFor(data, today, slot);
+  const key = sessionKey(today, slot);
+  const done = data.logs[key]?.done ?? [];
+  const steps = session.steps.map((id) => byId[id]).filter((p): p is Product => !!p);
+  const doneCount = steps.filter((p) => done.includes(p.id)).length;
+  const allDone = steps.length > 0 && doneCount === steps.length;
+  const issues = session.changed ? checkSession(steps, slot).filter((i) => i.level !== 'info').map((i) => ({ ...i, where: [] })) : [];
+
+  const baseline = baselineInfo(data.meta.baselineStart, today);
+  const sinceBackup = daysSinceBackup(data.meta.lastBackupAt, today);
+  const installedDays = Math.floor((Date.now() - new Date(data.meta.installedAt).getTime()) / 86400000);
+  const needBackup = sinceBackup == null ? installedDays >= 1 : sinceBackup >= 30;
+
+  return (
+    <div className="page">
+      <header className="today-head">
+        <div className="muted">{fmtLong(today)}</div>
+        <h1>{greeting()} ✨</h1>
+      </header>
+
+      {baseline?.active && (
+        <div className="banner baseline">
+          <b>תקופת בסיס · {baseline.daysLeft === 1 ? 'נשאר יום אחד' : `נשארו ${baseline.daysLeft} ימים`}</b>
+          <span>בשלושת השבועות הראשונים לא משנים את השגרה, רק מתעדים. ככה יהיה למה להשוות כל שינוי אחר כך.</span>
+        </div>
+      )}
+      {needBackup && (
+        <button className="banner backup" onClick={goBackup}>
+          <b>{sinceBackup == null ? 'עוד לא היה גיבוי' : `הגיבוי האחרון היה לפני ${fmtSpan(sinceBackup)}`}</b>
+          <span>כדאי לשמור גיבוי ב-iCloud Drive, כדי שהנתונים לא ילכו לאיבוד. לחיצה כאן ←</span>
+        </button>
+      )}
+
+      <Segmented<Slot>
+        value={slot}
+        onChange={setSlot}
+        options={[
+          { value: 'am', label: '☀️ בוקר' },
+          { value: 'pm', label: '🌙 ערב' },
+        ]}
+      />
+
+      <section className="card session">
+        <div className="session-head">
+          <div>
+            <h2>{slot === 'am' ? 'שגרת בוקר' : 'שגרת ערב'}</h2>
+            {session.theme && <div className="theme-chip">{session.theme}</div>}
+          </div>
+          {!session.skipped && steps.length > 0 && (
+            <div className="progress-num">
+              {doneCount}/{steps.length}
+            </div>
+          )}
+        </div>
+        {!session.skipped && steps.length > 0 && (
+          <div className="progress">
+            <div style={{ width: `${(doneCount / steps.length) * 100}%` }} />
+          </div>
+        )}
+
+        {session.skipped ? (
+          <div className="skipped">
+            <p>דילגת על השגרה הזו היום.</p>
+            <button className="btn small" onClick={() => setOverride(key, null)}>
+              ביטול הדילוג
+            </button>
+          </div>
+        ) : steps.length === 0 ? (
+          <p className="empty">אין צעדים בשגרה הזו. אפשר להוסיף אותם במסך "שגרה".</p>
+        ) : (
+          <ol className="steps">
+            {steps.map((p, i) => {
+              const on = done.includes(p.id);
+              const tip = tipFor(p);
+              return (
+                <li key={p.id + i}>
+                  <button className={`step${on ? ' on' : ''}`} onClick={() => toggleStep(key, p.id)} aria-pressed={on}>
+                    <span className="step-check">{on ? '✓' : i + 1}</span>
+                    <span className="step-body">
+                      <span className="step-name">{p.name}</span>
+                      <span className="step-meta">
+                        {CATEGORY_LABEL[p.category]}
+                        {p.brand ? ` · ${p.brand}` : ''}
+                      </span>
+                      {tip && !on && <span className="step-tip">{tip}</span>}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        {allDone && <p className="all-done">✨ השגרה הושלמה. כל הכבוד!</p>}
+        {session.changed && !session.skipped && <p className="muted small">היום יש שינוי חד-פעמי בשגרה הזו.</p>}
+        <IssueList issues={issues} showWhere={false} />
+        <button className="link-btn" onClick={() => setEditOpen(true)}>
+          שינוי להיום בלבד
+        </button>
+      </section>
+
+      <Disclaimer />
+      {editOpen && <TodayEdit date={today} slot={slot} onClose={() => setEditOpen(false)} />}
+    </div>
+  );
+}
+
+/** One-off change for today's session: remove/add steps or skip, without touching the template. */
+function TodayEdit({ date, slot, onClose }: { date: string; slot: Slot; onClose: () => void }) {
+  const { data, setOverride, toast } = useStore();
+  const byId = Object.fromEntries(data.products.map((p) => [p.id, p]));
+  const key = sessionKey(date, slot);
+  const session = sessionFor(data, date, slot);
+  const template = data.routine.days[weekday(date)][slot];
+  const [steps, setSteps] = useState<string[]>(session.steps);
+  const [note, setNote] = useState(data.overrides[key]?.note ?? '');
+
+  const products = steps.map((id) => byId[id]).filter((p): p is Product => !!p);
+  const issues = checkSession(products, slot).map((i) => ({ ...i, where: [] }));
+  const candidates = data.products.filter((p) => p.status === 'active' && !steps.includes(p.id));
+
+  const save = () => {
+    const same = steps.length === template.length && steps.every((s, i) => s === template[i]);
+    setOverride(key, same && !note ? null : { steps: same ? undefined : steps, note: note || undefined });
+    toast('השינוי נשמר להיום ✓');
+    onClose();
+  };
+
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title={`שינוי ל${slot === 'am' ? 'בוקר' : 'ערב'} של היום`}
+      footer={
+        <div className="row-btns">
+          <button className="btn primary" onClick={save}>
+            שמירה
+          </button>
+          <button
+            className="btn ghost"
+            onClick={() => {
+              setOverride(key, { skipped: true, note: note || undefined });
+              toast('סומן כדילוג');
+              onClose();
+            }}
+          >
+            דילוג על כל השגרה
+          </button>
+        </div>
+      }
+    >
+      <p className="muted small">השינוי הוא רק להיום. השגרה השבועית נשארת כמו שהיא.</p>
+      <ul className="edit-steps">
+        {products.map((p) => (
+          <li key={p.id}>
+            <span>{p.name}</span>
+            <button className="icon-btn" aria-label={`הסרת ${p.name}`} onClick={() => setSteps(steps.filter((s) => s !== p.id))}>
+              ✕
+            </button>
+          </li>
+        ))}
+      </ul>
+      {candidates.length > 0 && (
+        <select value="" onChange={(e) => e.target.value && setSteps(insertInOrder(steps, byId[e.target.value], byId))}>
+          <option value="">+ הוספת מוצר להיום…</option>
+          {candidates.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      )}
+      <IssueList issues={issues} showWhere={false} />
+      <label className="field">
+        <span className="field-label">הערה (לא חובה)</span>
+        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="למשל: העור מגורה, דילגתי על הרטינול" />
+      </label>
+      {session.changed && (
+        <button
+          className="link-btn"
+          onClick={() => {
+            setOverride(key, null);
+            toast('חזרה לשגרה הרגילה');
+            onClose();
+          }}
+        >
+          חזרה לשגרה הרגילה
+        </button>
+      )}
+    </Sheet>
+  );
+}

@@ -1,0 +1,762 @@
+import type { Concern } from '../types';
+
+/**
+ * Knowledge base of active ingredients and families, written from general,
+ * well-established dermatological knowledge (not copied from any website).
+ * Not medical advice.
+ */
+
+export type TimeOfDay = 'am' | 'pm' | 'either';
+/** 0 none · 1 low · 2 medium · 3 high */
+export type Irritation = 0 | 1 | 2 | 3;
+
+export interface Active {
+  id: string;
+  /** Display name (English). */
+  name: string;
+  /** Short Hebrew name. */
+  he: string;
+  /** Tags used by the interaction rules: the id, the family and wider groups. */
+  tags: string[];
+  /** Lower-case INCI names and common names to look for in an ingredient list. */
+  aliases: string[];
+  helps: Concern[];
+  time: TimeOfDay;
+  /** Raises sun sensitivity (or breaks down in sunlight): needs SPF the next morning. */
+  photosensitizing: boolean;
+  irritation: Irritation;
+  /** Minimum weeks before judging results, per concern. Drives the evaluation engine. */
+  judgeWeeks: Partial<Record<Concern, number>>;
+  /** May clog pores for some people (acne-prone skin). Never absolute. */
+  poreClogging?: boolean;
+  /** One or two lines in Hebrew: what it is and what it does. */
+  about: string;
+  /** Short tip shown on the routine step. */
+  tip?: string;
+}
+
+export type InteractionKind = 'good' | 'avoid' | 'caution';
+
+export interface Interaction {
+  a: string;
+  b: string;
+  kind: InteractionKind;
+  /** One-line Hebrew explanation. */
+  he: string;
+}
+
+export const DEKEL_URL = 'https://thedekel.co.il/#milonid';
+
+export const CONCERN_LABEL: Record<Concern, string> = {
+  acne: 'אקנה',
+  comedones: 'קומדונים סגורים',
+  pigmentation: 'כתמים',
+  tone: 'אחידות גוון',
+  glow: 'זוהר',
+  firmness: 'מיצוק ואנטי-אייג׳ינג',
+  texture: 'מרקם',
+  hydration: 'לחות',
+  barrier: 'מחסום העור',
+  redness: 'אדמומיות',
+  underEye: 'אזור העיניים',
+};
+
+export const TIME_LABEL: Record<TimeOfDay, string> = { am: 'בוקר', pm: 'ערב', either: 'בוקר או ערב' };
+export const IRRITATION_LABEL = ['ללא', 'נמוך', 'בינוני', 'גבוה'];
+
+export const ACTIVES: Active[] = [
+  // ---------- retinoids ----------
+  {
+    id: 'retinol',
+    name: 'Retinol',
+    he: 'רטינול',
+    tags: ['retinol', 'retinoid'],
+    aliases: ['retinol'],
+    helps: ['acne', 'comedones', 'texture', 'firmness', 'pigmentation', 'tone'],
+    time: 'pm',
+    photosensitizing: true,
+    irritation: 2,
+    judgeWeeks: { acne: 12, comedones: 12, texture: 12, tone: 12, pigmentation: 12, firmness: 24 },
+    about: 'נגזרת של ויטמין A. מאיץ את התחדשות העור, פותח נקבוביות סתומות ותומך בייצור קולגן. בהתחלה יכולים להיות יובש וקילוף.',
+    tip: 'כמות בגודל אפונה לכל הפנים, על עור יבש. לא על העפעפיים ולא בזוויות האף והפה.',
+  },
+  {
+    id: 'retinal',
+    name: 'Retinal (retinaldehyde)',
+    he: 'רטינאל',
+    tags: ['retinal', 'retinoid'],
+    aliases: ['retinal', 'retinaldehyde'],
+    helps: ['acne', 'comedones', 'texture', 'firmness', 'pigmentation', 'tone'],
+    time: 'pm',
+    photosensitizing: true,
+    irritation: 3,
+    judgeWeeks: { acne: 12, comedones: 12, texture: 12, tone: 12, pigmentation: 12, firmness: 24 },
+    about: 'צורה של ויטמין A שקרובה יותר לצורה הפעילה בעור, ולכן חזקה ומהירה יותר מרטינול. יכולה להיות מגרה יותר.',
+    tip: 'כמות בגודל אפונה, על עור יבש. מתחילים בהדרגה.',
+  },
+  {
+    id: 'adapalene',
+    name: 'Adapalene',
+    he: 'אדפלן',
+    tags: ['adapalene', 'retinoid'],
+    aliases: ['adapalene'],
+    helps: ['acne', 'comedones', 'texture'],
+    time: 'pm',
+    photosensitizing: true,
+    irritation: 3,
+    judgeWeeks: { acne: 12, comedones: 12, texture: 12 },
+    about: 'רטינואיד ממוקד אקנה. יעיל מאוד לקומדונים ולפצעונים. בשבועות הראשונים יכולים להיות יובש והתפרצות זמנית.',
+    tip: 'שכבה דקה על כל האזור, לא רק על פצעונים.',
+  },
+  {
+    id: 'retinoid-gentle',
+    name: 'Retinyl esters / HPR',
+    he: 'רטינואידים עדינים',
+    tags: ['retinoid-gentle', 'retinoid'],
+    aliases: ['retinyl palmitate', 'retinyl acetate', 'retinyl propionate', 'retinyl retinoate', 'hydroxypinacolone retinoate'],
+    helps: ['texture', 'firmness', 'tone'],
+    time: 'pm',
+    photosensitizing: true,
+    irritation: 1,
+    judgeWeeks: { texture: 12, tone: 12, firmness: 24 },
+    about: 'צורות עדינות יותר של ויטמין A. פחות מגרות, אבל גם האפקט שלהן איטי ומתון יותר.',
+  },
+  {
+    id: 'bakuchiol',
+    name: 'Bakuchiol',
+    he: 'באקוצ׳יול',
+    tags: ['bakuchiol', 'soothing-antiox'],
+    aliases: ['bakuchiol'],
+    helps: ['firmness', 'texture', 'pigmentation', 'acne'],
+    time: 'either',
+    photosensitizing: false,
+    irritation: 1,
+    judgeWeeks: { firmness: 12, texture: 12, pigmentation: 12, acne: 12 },
+    about: 'רכיב צמחי שמתואר כ"אלטרנטיבה עדינה לרטינול". הראיות מתונות יותר, אבל הוא נסבל היטב.',
+  },
+
+  // ---------- vitamin C ----------
+  {
+    id: 'vitc-laa',
+    name: 'L-ascorbic acid (pure vitamin C)',
+    he: 'ויטמין C טהור',
+    tags: ['vitc-laa', 'vitc', 'low-ph'],
+    aliases: ['ascorbic acid', 'l-ascorbic acid'],
+    helps: ['tone', 'pigmentation', 'glow', 'firmness'],
+    time: 'am',
+    photosensitizing: false,
+    irritation: 2,
+    judgeWeeks: { glow: 4, tone: 12, pigmentation: 12, firmness: 12 },
+    about: 'נוגד חמצון חזק שמבהיר, מאחיד את הגוון ומגן מפני נזקי שמש יחד עם קרם הגנה. רגיש לאור ולאוויר, ופועל ב-pH נמוך.',
+    tip: 'לחכות כדקה שייספג לפני השלב הבא. אם הצבע הפך לכתום-חום, הוא כנראה התחמצן.',
+  },
+  {
+    id: 'vitc-deriv',
+    name: 'Vitamin C derivatives',
+    he: 'נגזרות ויטמין C',
+    tags: ['vitc-deriv', 'vitc'],
+    aliases: [
+      'sodium ascorbyl phosphate',
+      'magnesium ascorbyl phosphate',
+      'ascorbyl glucoside',
+      'ethyl ascorbic acid',
+      '3-o-ethyl ascorbic acid',
+      'ascorbyl tetraisopalmitate',
+      'tetrahexyldecyl ascorbate',
+      'ascorbyl palmitate',
+    ],
+    helps: ['tone', 'pigmentation', 'glow'],
+    time: 'am',
+    photosensitizing: false,
+    irritation: 1,
+    judgeWeeks: { glow: 4, tone: 12, pigmentation: 12 },
+    about: 'צורות יציבות ועדינות יותר של ויטמין C. פחות מגרות, ובדרך כלל פועלות לאט יותר מהצורה הטהורה.',
+    tip: 'לחכות כדקה שייספג לפני השלב הבא.',
+  },
+  {
+    id: 'vitc',
+    name: 'Vitamin C (form unknown)',
+    he: 'ויטמין C (צורה לא ידועה)',
+    tags: ['vitc'],
+    aliases: [],
+    helps: ['tone', 'pigmentation', 'glow'],
+    time: 'am',
+    photosensitizing: false,
+    irritation: 1,
+    judgeWeeks: { glow: 4, tone: 12, pigmentation: 12 },
+    about: 'ויטמין C שעוד לא ידוע באיזו צורה הוא. סריקה של רשימת הרכיבים תגלה אם זו הצורה הטהורה או נגזרת.',
+    tip: 'לחכות כדקה שייספג לפני השלב הבא.',
+  },
+  {
+    id: 'vite-ferulic',
+    name: 'Vitamin E / Ferulic acid',
+    he: 'ויטמין E / חומצה פרולית',
+    tags: ['vite-ferulic', 'soothing-antiox'],
+    aliases: ['tocopherol', 'tocopheryl acetate', 'ferulic acid'],
+    helps: ['glow', 'barrier'],
+    time: 'either',
+    photosensitizing: false,
+    irritation: 0,
+    judgeWeeks: { glow: 4, barrier: 4 },
+    about: 'נוגדי חמצון שמייצבים את ויטמין C ומחזקים את ההגנה מפני נזקי סביבה.',
+  },
+
+  // ---------- acids & exfoliants ----------
+  {
+    id: 'azelaic',
+    name: 'Azelaic acid',
+    he: 'חומצה אזלאית',
+    tags: ['azelaic'],
+    aliases: ['azelaic acid', 'potassium azeloyl diglycinate'],
+    helps: ['acne', 'comedones', 'pigmentation', 'tone', 'redness'],
+    time: 'either',
+    photosensitizing: false,
+    irritation: 2,
+    judgeWeeks: { acne: 12, comedones: 12, pigmentation: 12, tone: 12, redness: 8 },
+    about: 'חומצה עדינה יחסית שמרגיעה דלקת, נלחמת בחיידקי אקנה ומבהירה כתמים. עקצוץ קל בשבועות הראשונים נפוץ.',
+    tip: 'שכבה דקה. עקצוץ קל בהתחלה הוא נורמלי. צריבה חזקה היא לא.',
+  },
+  {
+    id: 'glycolic',
+    name: 'Glycolic acid (AHA)',
+    he: 'חומצה גליקולית',
+    tags: ['glycolic', 'aha', 'exfoliant', 'low-ph'],
+    aliases: ['glycolic acid'],
+    helps: ['texture', 'glow', 'tone', 'pigmentation'],
+    time: 'pm',
+    photosensitizing: true,
+    irritation: 3,
+    judgeWeeks: { glow: 4, texture: 6, tone: 8, pigmentation: 12 },
+    about: 'חומצת AHA עם מולקולה קטנה שחודרת עמוק. מקלפת את שכבת התאים העליונה ומשפרת מרקם וזוהר. החזקה והמגרה ביותר מבין ה-AHA.',
+    tip: 'בערב, על עור יבש. למחרת בבוקר קרם הגנה חובה.',
+  },
+  {
+    id: 'lactic',
+    name: 'Lactic acid (AHA)',
+    he: 'חומצה לקטית',
+    tags: ['lactic', 'aha', 'exfoliant', 'low-ph'],
+    aliases: ['lactic acid'],
+    helps: ['texture', 'glow', 'tone', 'hydration'],
+    time: 'pm',
+    photosensitizing: true,
+    irritation: 2,
+    judgeWeeks: { glow: 4, texture: 6, tone: 8 },
+    about: 'חומצת AHA עדינה יותר מגליקולית, שגם מוסיפה לחות.',
+    tip: 'בערב. למחרת בבוקר קרם הגנה חובה.',
+  },
+  {
+    id: 'mandelic',
+    name: 'Mandelic acid (AHA)',
+    he: 'חומצה מנדלית',
+    tags: ['mandelic', 'aha', 'exfoliant', 'low-ph'],
+    aliases: ['mandelic acid'],
+    helps: ['texture', 'glow', 'acne', 'tone'],
+    time: 'pm',
+    photosensitizing: true,
+    irritation: 1,
+    judgeWeeks: { glow: 4, texture: 6, acne: 8, tone: 8 },
+    about: 'חומצת AHA עם מולקולה גדולה שחודרת לאט, ולכן עדינה. מתאימה גם לעור עם נטייה לאקנה.',
+  },
+  {
+    id: 'salicylic',
+    name: 'Salicylic acid (BHA)',
+    he: 'חומצה סליצילית',
+    tags: ['salicylic', 'bha', 'exfoliant', 'low-ph'],
+    aliases: ['salicylic acid', 'betaine salicylate', 'salix alba bark extract', 'willow bark extract', 'capryloyl salicylic acid'],
+    helps: ['comedones', 'acne', 'texture'],
+    time: 'either',
+    photosensitizing: false,
+    irritation: 2,
+    judgeWeeks: { comedones: 6, acne: 8, texture: 6 },
+    about: 'חומצת BHA שמתמוססת בשומן, ולכן נכנסת לתוך הנקבובית ומנקה אותה מבפנים. מצוינת לקומדונים ולראשים שחורים.',
+    tip: 'שכבה דקה על אזורים עם קומדונים. אם העור מתייבש, להוריד תדירות.',
+  },
+  {
+    id: 'pha',
+    name: 'PHA (gluconolactone, lactobionic acid)',
+    he: 'חומצות PHA',
+    tags: ['pha', 'exfoliant'],
+    aliases: ['gluconolactone', 'lactobionic acid'],
+    helps: ['texture', 'glow', 'hydration'],
+    time: 'either',
+    photosensitizing: false,
+    irritation: 1,
+    judgeWeeks: { glow: 4, texture: 6 },
+    about: 'חומצות עם מולקולה גדולה מאוד: פילינג עדין במיוחד שגם מוסיף לחות. מתאים לעור רגיש.',
+  },
+  {
+    id: 'bpo',
+    name: 'Benzoyl peroxide',
+    he: 'בנזואיל פרוקסיד',
+    tags: ['bpo'],
+    aliases: ['benzoyl peroxide'],
+    helps: ['acne'],
+    time: 'either',
+    photosensitizing: false,
+    irritation: 3,
+    judgeWeeks: { acne: 8 },
+    about: 'הורג את חיידקי האקנה ומפחית דלקת. יעיל לפצעונים אדומים. מייבש, ומלבין מגבות וציפיות.',
+    tip: 'שכבה דקה. זהירות עם מגבות וציפיות צבעוניות.',
+  },
+  {
+    id: 'sulfur',
+    name: 'Sulfur',
+    he: 'גופרית',
+    tags: ['sulfur'],
+    aliases: ['sulfur', 'sulphur'],
+    helps: ['acne', 'comedones'],
+    time: 'pm',
+    photosensitizing: false,
+    irritation: 2,
+    judgeWeeks: { acne: 6, comedones: 8 },
+    about: 'מייבש פצעונים ומפחית שומן. בדרך כלל במסכות או בטיפול נקודתי. ריח אופייני.',
+  },
+
+  // ---------- brightening ----------
+  {
+    id: 'niacinamide',
+    name: 'Niacinamide',
+    he: 'ניאצינמיד',
+    tags: ['niacinamide', 'soothing'],
+    aliases: ['niacinamide', 'nicotinamide'],
+    helps: ['acne', 'tone', 'pigmentation', 'redness', 'barrier', 'texture'],
+    time: 'either',
+    photosensitizing: false,
+    irritation: 1,
+    judgeWeeks: { acne: 8, tone: 8, pigmentation: 8, redness: 4, barrier: 4, texture: 8 },
+    about: 'ויטמין B3. מחזק את מחסום העור, מאזן שומן, מרגיע אדמומיות ומאחיד גוון. מתאים כמעט לכל שגרה. בריכוזים גבוהים מאוד יש מי שמגיבים בעקצוץ.',
+  },
+  {
+    id: 'tranexamic',
+    name: 'Tranexamic acid',
+    he: 'חומצה טרנקסמית',
+    tags: ['tranexamic', 'brightener'],
+    aliases: ['tranexamic acid'],
+    helps: ['pigmentation', 'tone'],
+    time: 'either',
+    photosensitizing: false,
+    irritation: 0,
+    judgeWeeks: { pigmentation: 12, tone: 8 },
+    about: 'מבהיר כתמים ופיגמנטציה בצורה עדינה, בלי גירוי. משתלב טוב עם מבהירים אחרים.',
+  },
+  {
+    id: 'arbutin',
+    name: 'Alpha arbutin',
+    he: 'אלפא ארבוטין',
+    tags: ['arbutin', 'brightener'],
+    aliases: ['alpha-arbutin', 'alpha arbutin', 'arbutin'],
+    helps: ['pigmentation', 'tone'],
+    time: 'either',
+    photosensitizing: false,
+    irritation: 0,
+    judgeWeeks: { pigmentation: 12, tone: 8 },
+    about: 'מאט את ייצור הפיגמנט. עדין ומתאים לשימוש יומיומי, גם בבוקר.',
+  },
+  {
+    id: 'kojic',
+    name: 'Kojic acid',
+    he: 'חומצה קוג׳ית',
+    tags: ['kojic', 'brightener'],
+    aliases: ['kojic acid', 'kojic dipalmitate'],
+    helps: ['pigmentation', 'tone'],
+    time: 'either',
+    photosensitizing: false,
+    irritation: 2,
+    judgeWeeks: { pigmentation: 12, tone: 8 },
+    about: 'מבהיר כתמים. יכול לגרות עור רגיש, ולכן כדאי להתחיל בהדרגה.',
+  },
+  {
+    id: 'licorice',
+    name: 'Licorice extract',
+    he: 'תמצית שוש',
+    tags: ['licorice', 'brightener', 'soothing'],
+    aliases: ['glycyrrhiza glabra root extract', 'glycyrrhiza glabra', 'licorice root extract', 'dipotassium glycyrrhizate', 'glabridin', 'glycyrrhiza uralensis'],
+    helps: ['pigmentation', 'tone', 'redness'],
+    time: 'either',
+    photosensitizing: false,
+    irritation: 0,
+    judgeWeeks: { pigmentation: 12, tone: 8, redness: 4 },
+    about: 'תמצית צמחית שמבהירה בעדינות ומרגיעה אדמומיות.',
+  },
+
+  // ---------- repair, firming ----------
+  {
+    id: 'peptides',
+    name: 'Peptides',
+    he: 'פפטידים',
+    tags: ['peptides'],
+    aliases: [
+      'palmitoyl tripeptide',
+      'palmitoyl tetrapeptide',
+      'palmitoyl pentapeptide',
+      'palmitoyl oligopeptide',
+      'acetyl hexapeptide',
+      'acetyl tetrapeptide',
+      'acetyl octapeptide',
+      'tripeptide',
+      'tetrapeptide',
+      'hexapeptide',
+      'oligopeptide',
+      'polypeptide',
+      'dipeptide',
+    ],
+    helps: ['firmness', 'texture', 'underEye'],
+    time: 'either',
+    photosensitizing: false,
+    irritation: 0,
+    judgeWeeks: { firmness: 12, texture: 12, underEye: 12 },
+    about: 'שרשראות קצרות של חומצות אמינו שמאותתות לעור לחדש את עצמו. עדינים מאוד, והתוצאות מתונות והדרגתיות.',
+  },
+  {
+    id: 'copper-peptides',
+    name: 'Copper peptides (GHK-Cu)',
+    he: 'פפטידי נחושת',
+    tags: ['copper-peptides', 'peptides'],
+    aliases: ['copper tripeptide-1', 'ghk-cu'],
+    helps: ['firmness', 'texture', 'barrier'],
+    time: 'either',
+    photosensitizing: false,
+    irritation: 1,
+    judgeWeeks: { firmness: 12, texture: 12, barrier: 6 },
+    about: 'פפטיד שקשור לנחושת. תומך בהתחדשות ובריפוי העור. לא משתלב טוב עם חומרים חומציים חזקים.',
+  },
+  {
+    id: 'pdrn',
+    name: 'PDRN (salmon / plant DNA)',
+    he: 'PDRN',
+    tags: ['pdrn'],
+    aliases: ['sodium dna', 'polydeoxyribonucleotide', 'pdrn', 'hydrolyzed dna'],
+    helps: ['barrier', 'firmness', 'underEye', 'hydration'],
+    time: 'either',
+    photosensitizing: false,
+    irritation: 0,
+    judgeWeeks: { barrier: 4, firmness: 12, underEye: 12 },
+    about: 'מקטעי DNA שמתוארים כתומכים בהתחדשות העור ובחיזוקו. הראיות למוצרים שמורחים על העור עדיין מוגבלות, אבל הוא עדין מאוד.',
+  },
+  {
+    id: 'folic',
+    name: 'Folic acid (vitamin B9)',
+    he: 'חומצה פולית (B9)',
+    tags: ['folic'],
+    aliases: ['folic acid'],
+    helps: ['barrier', 'firmness'],
+    time: 'either',
+    photosensitizing: false,
+    irritation: 0,
+    judgeWeeks: { barrier: 6, firmness: 12 },
+    about: 'ויטמין B9. מתואר כתומך בהתחדשות תאי העור. עדין.',
+  },
+  {
+    id: 'caffeine',
+    name: 'Caffeine',
+    he: 'קפאין',
+    tags: ['caffeine'],
+    aliases: ['caffeine'],
+    helps: ['underEye'],
+    time: 'am',
+    photosensitizing: false,
+    irritation: 0,
+    judgeWeeks: { underEye: 4 },
+    about: 'מכווץ כלי דם קטנים באופן זמני ומפחית נפיחות. יכול לעזור מעט לגוון הכחלחל, אבל לא משנה עור דק מטבעו.',
+  },
+
+  // ---------- barrier & hydration ----------
+  {
+    id: 'ceramides',
+    name: 'Ceramides',
+    he: 'סרמידים',
+    tags: ['ceramides', 'barrier-support'],
+    aliases: ['ceramide np', 'ceramide ap', 'ceramide eop', 'ceramide ns', 'ceramide as', 'ceramide eos', 'ceramide 1', 'ceramide 2', 'ceramide 3', 'ceramide 6', 'ceramide', 'phytosphingosine', 'sphingosine'],
+    helps: ['barrier', 'hydration', 'redness'],
+    time: 'either',
+    photosensitizing: false,
+    irritation: 0,
+    judgeWeeks: { barrier: 2, hydration: 2, redness: 4 },
+    about: 'שומנים שמרכיבים את "המלט" בין תאי העור. מחזקים את המחסום, וחשובים במיוחד כשמשתמשים ברטינואידים או בחומצות.',
+  },
+  {
+    id: 'hyaluronic',
+    name: 'Hyaluronic acid',
+    he: 'חומצה היאלורונית',
+    tags: ['hyaluronic', 'hydrator', 'barrier-support'],
+    aliases: ['sodium hyaluronate', 'hyaluronic acid', 'hydrolyzed hyaluronic acid', 'sodium acetylated hyaluronate', 'hydrolyzed sodium hyaluronate'],
+    helps: ['hydration', 'glow'],
+    time: 'either',
+    photosensitizing: false,
+    irritation: 0,
+    judgeWeeks: { hydration: 1, glow: 2 },
+    about: 'מושכת מים לעור ונותנת מראה רענן ומלא. משתלבת עם כמעט הכול.',
+  },
+  {
+    id: 'panthenol',
+    name: 'Panthenol (pro-vitamin B5)',
+    he: 'פנתנול',
+    tags: ['panthenol', 'soothing', 'barrier-support'],
+    aliases: ['panthenol', 'd-panthenol', 'dexpanthenol'],
+    helps: ['barrier', 'redness', 'hydration'],
+    time: 'either',
+    photosensitizing: false,
+    irritation: 0,
+    judgeWeeks: { barrier: 2, redness: 2, hydration: 2 },
+    about: 'מרגיע ומחזק את מחסום העור. עוזר להתאושש מגירוי של רטינואידים וחומצות.',
+  },
+  {
+    id: 'centella',
+    name: 'Centella asiatica (cica)',
+    he: 'סנטלה (ציקה)',
+    tags: ['centella', 'soothing', 'barrier-support'],
+    aliases: ['centella asiatica', 'madecassoside', 'asiaticoside', 'madecassic acid', 'asiatic acid', 'cica'],
+    helps: ['redness', 'barrier'],
+    time: 'either',
+    photosensitizing: false,
+    irritation: 0,
+    judgeWeeks: { redness: 4, barrier: 4 },
+    about: 'צמח מרגיע. מפחית אדמומיות ותומך בריפוי העור.',
+  },
+  {
+    id: 'allantoin',
+    name: 'Allantoin',
+    he: 'אלנטואין',
+    tags: ['allantoin', 'soothing'],
+    aliases: ['allantoin'],
+    helps: ['redness', 'barrier'],
+    time: 'either',
+    photosensitizing: false,
+    irritation: 0,
+    judgeWeeks: { redness: 2, barrier: 4 },
+    about: 'רכיב מרגיע ומרכך.',
+  },
+  {
+    id: 'zinc',
+    name: 'Zinc (PCA, gluconate)',
+    he: 'אבץ',
+    tags: ['zinc', 'soothing'],
+    aliases: ['zinc pca', 'zinc gluconate', 'zinc sulfate'],
+    helps: ['acne', 'redness'],
+    time: 'either',
+    photosensitizing: false,
+    irritation: 0,
+    judgeWeeks: { acne: 8, redness: 4 },
+    about: 'מאזן הפרשת שומן ומרגיע. תומך בעור עם נטייה לאקנה.',
+  },
+  {
+    id: 'squalane',
+    name: 'Squalane',
+    he: 'סקוואלן',
+    tags: ['squalane', 'emollient'],
+    aliases: ['squalane'],
+    helps: ['hydration', 'barrier'],
+    time: 'either',
+    photosensitizing: false,
+    irritation: 0,
+    judgeWeeks: { hydration: 2, barrier: 4 },
+    about: 'שמן קל ויציב שמרכך ונועל לחות. בדרך כלל נסבל היטב גם בעור עם נטייה לאקנה.',
+  },
+
+  // ---------- sunscreen ----------
+  {
+    id: 'sunscreen',
+    name: 'UV filters (sunscreen)',
+    he: 'מסנני קרינה',
+    tags: ['sunscreen'],
+    aliases: [
+      'zinc oxide',
+      'titanium dioxide',
+      'ethylhexyl methoxycinnamate',
+      'octinoxate',
+      'butyl methoxydibenzoylmethane',
+      'avobenzone',
+      'homosalate',
+      'octocrylene',
+      'ethylhexyl salicylate',
+      'octisalate',
+      'bis-ethylhexyloxyphenol methoxyphenyl triazine',
+      'methylene bis-benzotriazolyl tetramethylbutylphenol',
+      'diethylamino hydroxybenzoyl hexyl benzoate',
+      'ethylhexyl triazone',
+      'diethylhexyl butamido triazone',
+      'drometrizole trisiloxane',
+      'terephthalylidene dicamphor sulfonic acid',
+      'phenylbenzimidazole sulfonic acid',
+      'tris-biphenyl triazine',
+      'polysilicone-15',
+    ],
+    helps: ['pigmentation', 'tone', 'firmness'],
+    time: 'am',
+    photosensitizing: false,
+    irritation: 0,
+    judgeWeeks: { pigmentation: 12, tone: 12 },
+    about: 'מגן מקרינת UV. הצעד החשוב ביותר נגד כתמים והזדקנות, ובלעדיו רטינואידים וחומצות עלולים להחמיר כתמים.',
+    tip: 'כמות של שתי אצבעות לפנים ולצוואר. לחדש כל שעתיים כשנמצאים בחוץ.',
+  },
+
+  // ---------- heavy occlusives & oils (may clog pores for some) ----------
+  {
+    id: 'petrolatum',
+    name: 'Petrolatum / mineral oil',
+    he: 'וזלין ושמן מינרלי',
+    tags: ['petrolatum', 'occlusive'],
+    aliases: ['petrolatum', 'paraffinum liquidum', 'mineral oil', 'paraffin', 'microcrystalline wax'],
+    helps: ['barrier', 'hydration'],
+    time: 'pm',
+    photosensitizing: false,
+    irritation: 0,
+    judgeWeeks: { barrier: 2 },
+    about: 'חומרים אוטמים שנועלים לחות. ברמה קוסמטית בדרך כלל לא סותמים נקבוביות בעצמם, אבל הם כבדים ויכולים "לכלוא" חומרים אחרים מתחתם.',
+  },
+  {
+    id: 'coconut',
+    name: 'Coconut oil & derivatives',
+    he: 'שמן קוקוס',
+    tags: ['coconut', 'occlusive', 'heavy-oil'],
+    aliases: ['cocos nucifera oil', 'coconut oil', 'cocos nucifera (coconut) oil'],
+    helps: ['hydration'],
+    time: 'pm',
+    photosensitizing: false,
+    irritation: 0,
+    judgeWeeks: { hydration: 2 },
+    poreClogging: true,
+    about: 'שמן עשיר שעלול לסתום נקבוביות אצל חלק מהאנשים עם נטייה לאקנה.',
+  },
+  {
+    id: 'cocoa-shea',
+    name: 'Cocoa butter / shea butter',
+    he: 'חמאת קקאו / שיאה',
+    tags: ['cocoa-shea', 'occlusive', 'heavy-oil'],
+    aliases: ['theobroma cacao seed butter', 'cocoa butter', 'butyrospermum parkii butter', 'shea butter', 'butyrospermum parkii (shea) butter'],
+    helps: ['hydration', 'barrier'],
+    time: 'pm',
+    photosensitizing: false,
+    irritation: 0,
+    judgeWeeks: { hydration: 2 },
+    poreClogging: true,
+    about: 'חמאות עשירות ומזינות. חמאת קקאו במיוחד עלולה להיות בעייתית לחלק מבעלי עור עם נטייה לאקנה. שיאה בדרך כלל פחות.',
+  },
+  {
+    id: 'ipm',
+    name: 'Isopropyl myristate / palmitate',
+    he: 'איזופרופיל מיריסטט / פלמיטט',
+    tags: ['ipm', 'emollient'],
+    aliases: ['isopropyl myristate', 'isopropyl palmitate', 'isopropyl isostearate', 'myristyl myristate', 'ethylhexyl palmitate', 'isocetyl stearate'],
+    helps: ['hydration'],
+    time: 'either',
+    photosensitizing: false,
+    irritation: 0,
+    judgeWeeks: {},
+    poreClogging: true,
+    about: 'מרככים שנותנים מרקם חלק. ידועים כעלולים להיות בעייתיים לחלק מבעלי עור עם נטייה לאקנה.',
+  },
+  {
+    id: 'lanolin',
+    name: 'Lanolin & derivatives',
+    he: 'לנולין',
+    tags: ['lanolin', 'occlusive'],
+    aliases: ['lanolin', 'acetylated lanolin', 'lanolin alcohol', 'lanolin oil'],
+    helps: ['barrier', 'hydration'],
+    time: 'pm',
+    photosensitizing: false,
+    irritation: 0,
+    judgeWeeks: { barrier: 2 },
+    poreClogging: true,
+    about: 'שומן מצמר כבשים שנועל לחות. חלק מהנגזרות עלולות להיות בעייתיות לעור עם נטייה לאקנה.',
+  },
+  {
+    id: 'algae',
+    name: 'Algae / seaweed extracts',
+    he: 'תמציות אצות',
+    tags: ['algae'],
+    aliases: ['algae extract', 'laminaria digitata extract', 'chlorella vulgaris extract', 'carrageenan', 'chondrus crispus'],
+    helps: ['hydration'],
+    time: 'either',
+    photosensitizing: false,
+    irritation: 0,
+    judgeWeeks: { hydration: 2 },
+    poreClogging: true,
+    about: 'תמציות מלחלחות. חלקן מופיעות ברשימות של רכיבים שעלולים להיות בעייתיים לעור עם נטייה לאקנה.',
+  },
+  {
+    id: 'heavy-oils',
+    name: 'Rich plant oils (wheat germ, flaxseed…)',
+    he: 'שמנים צמחיים עשירים',
+    tags: ['heavy-oils', 'heavy-oil'],
+    aliases: ['triticum vulgare germ oil', 'wheat germ oil', 'linum usitatissimum seed oil', 'flaxseed oil', 'soybean oil', 'glycine soja oil', 'oleic acid', 'laureth-4'],
+    helps: ['hydration'],
+    time: 'pm',
+    photosensitizing: false,
+    irritation: 0,
+    judgeWeeks: { hydration: 2 },
+    poreClogging: true,
+    about: 'שמנים ורכיבים עשירים שעלולים לסתום נקבוביות אצל חלק מהאנשים עם נטייה לאקנה.',
+  },
+];
+
+export const ACTIVE_BY_ID: Record<string, Active> = Object.fromEntries(ACTIVES.map((a) => [a.id, a]));
+
+/**
+ * Interactions between tags. `a` and `b` are tags (an active id, a family or a group).
+ * Order in the list = priority: the first matching rule for a pair wins.
+ */
+export const INTERACTIONS: Interaction[] = [
+  // avoid in the same session
+  { a: 'retinoid', b: 'exfoliant', kind: 'avoid', he: 'רטינואיד וחומצות פילינג באותה שגרה מגבירים מאוד גירוי, יובש וקילוף. עדיף בלילות נפרדים.' },
+  { a: 'retinoid', b: 'bpo', kind: 'avoid', he: 'בנזואיל פרוקסיד עלול לפרק רטינואידים ולהגביר יובש. עדיף אחד בבוקר ואחד בערב, או בימים נפרדים.' },
+  { a: 'vitc', b: 'bpo', kind: 'avoid', he: 'בנזואיל פרוקסיד מחמצן את ויטמין C ומבטל את פעולתו. עדיף בזמנים נפרדים.' },
+  { a: 'copper-peptides', b: 'vitc-laa', kind: 'avoid', he: 'ויטמין C טהור ופפטידי נחושת עלולים לנטרל זה את זה. עדיף בזמנים נפרדים.' },
+  { a: 'copper-peptides', b: 'exfoliant', kind: 'caution', he: 'חומצות עלולות לפגוע ביציבות של פפטידי נחושת ולהגביר גירוי. עדיף בזמנים נפרדים.' },
+  { a: 'copper-peptides', b: 'retinoid', kind: 'caution', he: 'שילוב של שני חומרים פעילים מחדשים יכול להגביר רגישות. אם יש גירוי, להפריד.' },
+
+  // caution / alternate
+  { a: 'retinoid', b: 'vitc', kind: 'caution', he: 'שניהם יכולים לגרות. השילוב הקלאסי: ויטמין C בבוקר ורטינואיד בערב.' },
+  { a: 'retinoid', b: 'azelaic', kind: 'caution', he: 'שניהם יכולים לגרות. לילות נפרדים עדינים יותר (כמו בשגרה שלך). אם משלבים, לעקוב אחרי גירוי.' },
+  { a: 'retinoid', b: 'sulfur', kind: 'caution', he: 'שילוב מייבש. אם משלבים, לעקוב אחרי יובש וגירוי.' },
+  { a: 'retinoid', b: 'kojic', kind: 'caution', he: 'שני חומרים שיכולים לגרות. עדיף בזמנים נפרדים.' },
+  { a: 'retinoid', b: 'retinoid', kind: 'avoid', he: 'שני מוצרי רטינואיד באותה שגרה זה יותר מדי. עדיף לבחור אחד.' },
+  { a: 'exfoliant', b: 'exfoliant', kind: 'caution', he: 'כמה חומצות פילינג יחד עלולות לגרום לפילינג יתר ולפגוע במחסום העור.' },
+  { a: 'exfoliant', b: 'bpo', kind: 'caution', he: 'שילוב מייבש ומגרה. אם משלבים, להתחיל לאט ולעקוב.' },
+  { a: 'exfoliant', b: 'azelaic', kind: 'caution', he: 'חומצות יחד יכולות להגביר עקצוץ וגירוי. עדיף בזמנים נפרדים, או לעקוב.' },
+  { a: 'exfoliant', b: 'vitc-laa', kind: 'caution', he: 'שני מוצרים חומציים יחד מגבירים גירוי. עדיף בזמנים נפרדים.' },
+  { a: 'exfoliant', b: 'kojic', kind: 'caution', he: 'שילוב שעלול לגרות. עדיף בזמנים נפרדים.' },
+  { a: 'bpo', b: 'sulfur', kind: 'caution', he: 'שילוב מייבש מאוד. אם משלבים, לעקוב אחרי יובש.' },
+  { a: 'peptides', b: 'low-ph', kind: 'caution', he: 'pH נמוך מאוד עלול להחליש חלק מהפפטידים. עדיף לשים אותם בזמן אחר, או לפחות לחכות בין השכבות.' },
+
+  // works well together
+  { a: 'retinoid', b: 'barrier-support', kind: 'good', he: 'רכיבי מחסום ולחות מרככים את הגירוי של רטינואידים.' },
+  { a: 'retinoid', b: 'niacinamide', kind: 'good', he: 'ניאצינמיד מחזק את המחסום ועוזר לסבול רטינואידים טוב יותר.' },
+  { a: 'retinoid', b: 'peptides', kind: 'good', he: 'פפטידים עדינים ומשלימים את פעולת הרטינואיד על מיצוק.' },
+  { a: 'retinoid', b: 'bakuchiol', kind: 'good', he: 'באקוצ׳יול נחשב משלים עדין לרטינול.' },
+  { a: 'vitc', b: 'sunscreen', kind: 'good', he: 'ויטמין C מתחת לקרם הגנה מגביר את ההגנה מפני נזקי שמש.' },
+  { a: 'vitc', b: 'vite-ferulic', kind: 'good', he: 'ויטמין E וחומצה פרולית מייצבים את ויטמין C ומחזקים אותו.' },
+  { a: 'vitc', b: 'niacinamide', kind: 'good', he: 'בניגוד למיתוס הישן, השניים משתלבים היטב ושניהם מאחידים גוון.' },
+  { a: 'vitc', b: 'brightener', kind: 'good', he: 'שילוב של מבהירים עם מנגנונים שונים עוזר לכתמים.' },
+  { a: 'vitc', b: 'hyaluronic', kind: 'good', he: 'חומצה היאלורונית מוסיפה לחות ומרככת.' },
+  { a: 'azelaic', b: 'niacinamide', kind: 'good', he: 'שניהם מרגיעים ונלחמים באקנה ובכתמים, ומשלימים זה את זה.' },
+  { a: 'azelaic', b: 'brightener', kind: 'good', he: 'שילוב טוב לכתמים ולאחידות גוון.' },
+  { a: 'azelaic', b: 'barrier-support', kind: 'good', he: 'קרם מחסום אחרי חומצה אזלאית מפחית עקצוץ ויובש.' },
+  { a: 'exfoliant', b: 'barrier-support', kind: 'good', he: 'רכיבי מחסום ולחות מאזנים את הפילינג.' },
+  { a: 'salicylic', b: 'niacinamide', kind: 'good', he: 'שילוב טוב לקומדונים ולאיזון שומן.' },
+  { a: 'tranexamic', b: 'niacinamide', kind: 'good', he: 'שני מבהירים עדינים שמשלימים זה את זה.' },
+  { a: 'bpo', b: 'barrier-support', kind: 'good', he: 'רכיבי לחות ומחסום מפחיתים את היובש מבנזואיל פרוקסיד.' },
+  { a: 'peptides', b: 'hyaluronic', kind: 'good', he: 'שילוב עדין ללחות ולמיצוק.' },
+  { a: 'caffeine', b: 'peptides', kind: 'good', he: 'שילוב נפוץ ועדין לאזור העיניים.' },
+];
+
+/** All tags of an active. */
+export const tagsOf = (id: string): string[] => ACTIVE_BY_ID[id]?.tags ?? [id];
+
+/** The first rule that matches two actives (in either order), if any. */
+export function interactionBetween(a: string, b: string): Interaction | undefined {
+  const ta = tagsOf(a);
+  const tb = tagsOf(b);
+  return INTERACTIONS.find((r) => (ta.includes(r.a) && tb.includes(r.b)) || (ta.includes(r.b) && tb.includes(r.a)));
+}
+
+/** Rules for one active, for the ingredient page. */
+export function interactionsFor(id: string): { other: string; rule: Interaction }[] {
+  const out: { other: string; rule: Interaction }[] = [];
+  for (const other of ACTIVES) {
+    if (other.id === id) continue;
+    const rule = interactionBetween(id, other.id);
+    if (rule) out.push({ other: other.id, rule });
+  }
+  return out;
+}
