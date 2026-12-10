@@ -1,6 +1,12 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { useStore } from '../store';
 import { parseBackup, type ParsedBackup } from '../data/backup';
+import { replacePhotos } from '../data/db';
+import { forgetPhotos } from './usePhoto';
+import type { Photo } from '../types';
+
+const isPhoto = (p: unknown): p is Photo =>
+  !!p && typeof p === 'object' && typeof (p as Photo).id === 'string' && typeof (p as Photo).dataUrl === 'string' && (p as Photo).dataUrl.startsWith('data:image/');
 import { toDay } from '../logic/dates';
 import { Sheet } from './ui';
 
@@ -29,6 +35,11 @@ export function useRestore(onDone?: () => void) {
       },
     };
     await replaceAll(data);
+    // A backup brings its photos; a setup file leaves the photos alone.
+    if (b.kind === 'backup') {
+      await replacePhotos(b.photos.filter(isPhoto));
+      forgetPhotos();
+    }
     toast(b.kind === 'setup' ? 'קובץ ההגדרות נטען ✓' : 'הגיבוי שוחזר ✓');
     onDone?.();
     return true;

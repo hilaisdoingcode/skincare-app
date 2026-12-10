@@ -1,20 +1,24 @@
-import { useMemo, useState } from 'react';
-import type { Concern, SkinProfile } from '../types';
+import { useEffect, useMemo, useState } from 'react';
+import type { Concern, Photo, SkinProfile } from '../types';
 import { useStore } from '../store';
 import { Disclaimer, Field, PageHeader } from '../components/ui';
 import { ActiveInfo } from '../components/ActiveInfo';
 import { useRestore } from '../components/Restore';
 import { backupFile, backupText, shareFile } from '../data/backup';
+import { getAllPhotos } from '../data/db';
+import { CyclePage } from './CyclePage';
+import { cycleOn, PHASE_LABEL } from '../logic/cycle';
 import { ACTIVES, CONCERN_LABEL, DEKEL_URL } from '../logic/kb';
 import { addDays, fmtDate, fmtSpan, toDay } from '../logic/dates';
 import { baselineInfo, BASELINE_DAYS, daysSinceBackup } from '../logic/routine';
 import { VERSION } from '../version';
 
-export type MorePage = 'menu' | 'profile' | 'ingredients' | 'backup' | 'baseline' | 'about';
+export type MorePage = 'menu' | 'profile' | 'cycle' | 'ingredients' | 'backup' | 'baseline' | 'about';
 
 export function More({ page, setPage }: { page: MorePage; setPage: (p: MorePage) => void }) {
   const back = () => setPage('menu');
   if (page === 'profile') return <ProfilePage onBack={back} />;
+  if (page === 'cycle') return <CyclePage onBack={back} />;
   if (page === 'ingredients') return <IngredientsPage onBack={back} />;
   if (page === 'backup') return <BackupPage onBack={back} />;
   if (page === 'baseline') return <BaselinePage onBack={back} />;
@@ -26,8 +30,10 @@ function Menu({ setPage }: { setPage: (p: MorePage) => void }) {
   const { data } = useStore();
   const since = daysSinceBackup(data.meta.lastBackupAt);
   const b = baselineInfo(data.meta.baselineStart);
+  const c = cycleOn(data.cycle.periods, toDay(), data.cycle.periodEnds);
   const rows: { page: MorePage; title: string; sub: string; icon: string }[] = [
     { page: 'profile', title: 'פרופיל העור', sub: data.profile.skinType || 'סוג עור, מטרות ורגישויות', icon: '🧴' },
+    { page: 'cycle', title: 'מחזור', sub: c ? `${PHASE_LABEL[c.phase]} · יום ${c.day}` : data.cycle.periods.length ? 'אין מחזור קרוב' : 'עוד אין תאריכים', icon: '🌸' },
     { page: 'ingredients', title: 'ספריית רכיבים', sub: `${ACTIVES.length} רכיבים פעילים ומשפחות`, icon: '🔬' },
     { page: 'backup', title: 'גיבוי ושחזור', sub: since == null ? 'עוד לא היה גיבוי' : `גיבוי אחרון: לפני ${fmtSpan(since)}`, icon: '☁️' },
     { page: 'baseline', title: 'תקופת הבסיס', sub: !b ? 'לא הוגדרה' : b.active ? `נשארו ${b.daysLeft} ימים` : 'הסתיימה', icon: '📏' },
@@ -180,9 +186,15 @@ function BackupPage({ onBack }: { onBack: () => void }) {
   const { pickFile, openPaste, hidden } = useRestore();
   const since = daysSinceBackup(data.meta.lastBackupAt);
   const markDone = () => set('meta', { ...get().meta, lastBackupAt: new Date().toISOString() });
+  // Photos are read ahead of time: the share sheet only opens if nothing is awaited after the tap.
+  const [photos, setPhotos] = useState<Photo[] | null>(null);
+  useEffect(() => {
+    getAllPhotos().then(setPhotos, () => setPhotos([]));
+  }, []);
 
   const save = async () => {
-    const file = backupFile(get()); // built before any await, so the tap still counts for the share sheet
+    if (!photos) return;
+    const file = backupFile(get(), photos); // built before any await, so the tap still counts for the share sheet
     try {
       if (await shareFile(file)) {
         markDone();
@@ -201,9 +213,10 @@ function BackupPage({ onBack }: { onBack: () => void }) {
           כל הנתונים נשמרים רק באייפון שלך. <b>אם מוחקים את האייקון ממסך הבית, כל הנתונים נמחקים.</b> לכן כדאי לשמור גיבוי ב-iCloud Drive פעם בכמה שבועות.
         </p>
         <p className="muted">{since == null ? 'עוד לא היה גיבוי.' : `גיבוי אחרון: ${fmtDate(data.meta.lastBackupAt!)} (לפני ${fmtSpan(since)}).`}</p>
-        <button className="btn primary big" onClick={save}>
-          שמירת גיבוי
+        <button className="btn primary big" onClick={save} disabled={!photos}>
+          {photos ? 'שמירת גיבוי' : 'מכינה את הגיבוי…'}
         </button>
+        {photos && photos.length > 0 && <p className="muted small">הגיבוי כולל {photos.length} תמונות.</p>}
         <p className="muted small">ייפתח חלון השיתוף. בוחרים "שמירה בקבצים" ← iCloud Drive ← "שמירה". אחרי השמירה כדאי לפתוח את הקובץ ולוודא שהוא לא ריק.</p>
         <details className="alt">
           <summary>לא עובד? העתקה כטקסט</summary>
@@ -212,7 +225,7 @@ function BackupPage({ onBack }: { onBack: () => void }) {
             className="btn"
             onClick={async () => {
               try {
-                await navigator.clipboard.writeText(backupText(get()));
+                await navigator.clipboard.writeText(backupText(get(), photos ?? []));
                 markDone();
                 toast('הגיבוי הועתק ✓');
               } catch {

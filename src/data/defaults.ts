@@ -18,6 +18,9 @@ export const emptyData = (): AppData => ({
   routine: emptyRoutine(),
   overrides: {},
   logs: {},
+  daily: {},
+  weekly: {},
+  cycle: { periods: [], periodEnds: {} },
 });
 
 /** Fill in anything missing (older versions, backups, setup files). */
@@ -31,5 +34,8 @@ export function normalizeData(d: Partial<AppData>): AppData {
     routine: { days: routine.days.map((day) => ({ ...day, am: day.am ?? [], pm: day.pm ?? [] })) },
     overrides: d.overrides ?? {},
     logs: d.logs ?? {},
+    daily: d.daily ?? {},
+    weekly: d.weekly ?? {},
+    cycle: { periods: d.cycle?.periods ?? [], periodEnds: d.cycle?.periodEnds ?? {} },
   };
 }

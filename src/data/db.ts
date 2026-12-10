@@ -1,5 +1,5 @@
 import { openDB, type IDBPDatabase } from 'idb';
-import type { AppData } from '../types';
+import type { AppData, Photo } from '../types';
 import { emptyData, normalizeData } from './defaults';
 
 const DB_NAME = 'hilaglows';
@@ -17,7 +17,7 @@ function db() {
 }
 
 export type KvKey = keyof AppData;
-const KEYS: KvKey[] = ['meta', 'profile', 'products', 'routine', 'overrides', 'logs'];
+const KEYS: KvKey[] = ['meta', 'profile', 'products', 'routine', 'overrides', 'logs', 'daily', 'weekly', 'cycle'];
 
 export async function kvSet<K extends KvKey>(key: K, value: AppData[K]) {
   await (await db()).put('kv', value, key);
@@ -40,6 +40,30 @@ export async function saveAll(data: AppData) {
   const d = await db();
   const tx = d.transaction('kv', 'readwrite');
   for (const k of KEYS) await tx.store.put(data[k], k);
+  await tx.done;
+}
+
+export async function putPhoto(p: Photo) {
+  await (await db()).put('photos', p);
+}
+
+export async function getPhoto(id: string): Promise<Photo | undefined> {
+  return (await db()).get('photos', id);
+}
+
+export async function deletePhoto(id: string) {
+  await (await db()).delete('photos', id);
+}
+
+export async function getAllPhotos(): Promise<Photo[]> {
+  return (await db()).getAll('photos');
+}
+
+/** Replace all photos (restore). */
+export async function replacePhotos(photos: Photo[]) {
+  const tx = (await db()).transaction('photos', 'readwrite');
+  await tx.store.clear();
+  for (const p of photos) await tx.store.put(p);
   await tx.done;
 }
 

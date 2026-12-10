@@ -6,11 +6,13 @@ import { Routine } from './screens/Routine';
 import { Products } from './screens/Products';
 import { More, type MorePage } from './screens/More';
 import { Welcome } from './screens/Welcome';
+import { CheckIn, type CheckinPage } from './screens/CheckIn';
 
-type Tab = 'today' | 'routine' | 'products' | 'more';
+type Tab = 'today' | 'checkin' | 'routine' | 'products' | 'more';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'today', label: 'היום' },
+  { id: 'checkin', label: 'צ׳ק-אין' },
   { id: 'routine', label: 'שגרה' },
   { id: 'products', label: 'מוצרים' },
   { id: 'more', label: 'עוד' },
@@ -20,6 +22,7 @@ function Shell() {
   const { data } = useStore();
   const [tab, setTab] = useState<Tab>('today');
   const [morePage, setMorePage] = useState<MorePage>('menu');
+  const [checkinPage, setCheckinPage] = useState<CheckinPage>('daily');
 
   if (!data.meta.setupDone) return <Welcome />;
 
@@ -38,8 +41,13 @@ function Shell() {
               setMorePage('backup');
               go('more');
             }}
+            goCheckin={(p) => {
+              setCheckinPage(p);
+              go('checkin');
+            }}
           />
         )}
+        {tab === 'checkin' && <CheckIn page={checkinPage} setPage={setCheckinPage} onSaved={() => go('today')} />}
         {tab === 'routine' && <Routine />}
         {tab === 'products' && <Products />}
         {tab === 'more' && <More page={morePage} setPage={setMorePage} />}

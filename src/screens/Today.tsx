@@ -5,6 +5,9 @@ import { Disclaimer, Segmented, Sheet } from '../components/ui';
 import { IssueList } from '../components/Issues';
 import { checkSession } from '../logic/conflicts';
 import { fmtLong, fmtSpan, slotNow, toDay, weekday } from '../logic/dates';
+import { cycleOn, PHASE_LABEL, skinNote } from '../logic/cycle';
+import { weeklyStatus } from './WeeklyCheckin';
+import type { CheckinPage } from './CheckIn';
 import { baselineInfo, CATEGORY_LABEL, daysSinceBackup, insertInOrder, sessionFor, sessionKey, tipFor } from '../logic/routine';
 
 function greeting(d = new Date()) {
@@ -15,7 +18,7 @@ function greeting(d = new Date()) {
   return 'לילה טוב';
 }
 
-export function Today({ goBackup }: { goBackup: () => void }) {
+export function Today({ goBackup, goCheckin }: { goBackup: () => void; goCheckin: (p: CheckinPage) => void }) {
   const { data, toggleStep, setOverride } = useStore();
   const today = toDay();
   const [slot, setSlot] = useState<Slot>(slotNow());
@@ -34,12 +37,21 @@ export function Today({ goBackup }: { goBackup: () => void }) {
   const sinceBackup = daysSinceBackup(data.meta.lastBackupAt, today);
   const installedDays = Math.floor((Date.now() - new Date(data.meta.installedAt).getTime()) / 86400000);
   const needBackup = sinceBackup == null ? installedDays >= 1 : sinceBackup >= 30;
+  const cycle = cycleOn(data.cycle.periods, today, data.cycle.periodEnds);
+  const daily = data.daily[today];
+  const weekly = weeklyStatus(data.weekly, today);
 
   return (
     <div className="page">
       <header className="today-head">
         <div className="muted">{fmtLong(today)}</div>
         <h1>{greeting()} ✨</h1>
+        {cycle && (
+          <div className={`cycle-chip${cycle.phase === 'pre' || cycle.phase === 'late' ? ' strong' : ''}`}>
+            🌸 {PHASE_LABEL[cycle.phase]} · יום {cycle.day}
+          </div>
+        )}
+        {cycle?.phase === 'pre' && <p className="muted small cycle-note">{skinNote(cycle)}</p>}
       </header>
 
       {baseline?.active && (
@@ -52,6 +64,29 @@ export function Today({ goBackup }: { goBackup: () => void }) {
         <button className="banner backup" onClick={goBackup}>
           <b>{sinceBackup == null ? 'עוד לא היה גיבוי' : `הגיבוי האחרון היה לפני ${fmtSpan(sinceBackup)}`}</b>
           <span>כדאי לשמור גיבוי ב-iCloud Drive, כדי שהנתונים לא ילכו לאיבוד. לחיצה כאן ←</span>
+        </button>
+      )}
+
+      {daily ? (
+        <button className="checkin-done" onClick={() => goCheckin('daily')}>
+          ✓ הצ׳ק-אין היומי מולא · {daily.red + daily.white} פצעונים
+        </button>
+      ) : (
+        <button className="card checkin-cta" onClick={() => goCheckin('daily')}>
+          <span>
+            <b>צ׳ק-אין יומי</b>
+            <span className="muted small">פחות מ-30 שניות</span>
+          </span>
+          <span className="cta-arrow">←</span>
+        </button>
+      )}
+      {weekly.due && (
+        <button className="card checkin-cta weekly" onClick={() => goCheckin('weekly')}>
+          <span>
+            <b>📷 הגיע הזמן לצ׳ק-אין שבועי</b>
+            <span className="muted small">{weekly.last ? `עברו ${weekly.daysSince} ימים מהקודם` : 'תמונה ראשונה, כדי שיהיה למה להשוות'}</span>
+          </span>
+          <span className="cta-arrow">←</span>
         </button>
       )}
 

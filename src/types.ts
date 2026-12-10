@@ -116,6 +116,60 @@ export interface Meta {
 /** Key = 'YYYY-MM-DD|am' or 'YYYY-MM-DD|pm'. */
 export type SessionKey = string;
 
+export type SkinTag = 'irritation' | 'redness' | 'dryness' | 'oiliness' | 'burning';
+
+/** The daily check-in. All 1–5 scales: higher is always better. */
+export interface DailyCheckin {
+  date: string;
+  white: number;
+  red: number;
+  tone: number;
+  spots: number;
+  glow: number;
+  comedones: number;
+  sleep: number;
+  /** 5 = calm, 1 = very stressed. */
+  stress: number;
+  sun: boolean;
+  tags: SkinTag[];
+  note?: string;
+  /** Filled in automatically from the cycle data when saved. */
+  cycleDay?: number;
+  cyclePhase?: string;
+  savedAt: string;
+}
+
+export type PhotoView = 'front' | 'left' | 'right';
+
+export interface WeeklyCheckin {
+  date: string;
+  firmness: number;
+  texture: number;
+  underEye: number;
+  /** Photo ids by view. */
+  photos: Partial<Record<PhotoView, string>>;
+  note?: string;
+  savedAt: string;
+}
+
+/** A compressed photo (stored apart from the rest, in its own IndexedDB store). */
+export interface Photo {
+  id: string;
+  date: string;
+  view: PhotoView;
+  /** JPEG data URL. */
+  dataUrl: string;
+  width: number;
+  height: number;
+}
+
+export interface CycleData {
+  /** Period start days, 'YYYY-MM-DD'. */
+  periods: string[];
+  /** Last day of each period, keyed by its start day. */
+  periodEnds: Record<string, string>;
+}
+
 export interface AppData {
   meta: Meta;
   profile: SkinProfile;
@@ -123,4 +177,8 @@ export interface AppData {
   routine: Routine;
   overrides: Record<SessionKey, DayOverride>;
   logs: Record<SessionKey, SessionLog>;
+  /** Keyed by day. */
+  daily: Record<string, DailyCheckin>;
+  weekly: Record<string, WeeklyCheckin>;
+  cycle: CycleData;
 }

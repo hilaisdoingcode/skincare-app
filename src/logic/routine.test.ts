@@ -27,3 +27,12 @@ describe('routine helpers', () => {
     expect(baselineInfo('2026-12-10', '2026-12-31')).toMatchObject({ active: false, daysLeft: 0 });
   });
 });
+
+import { crop34 } from './image';
+describe('photo crop', () => {
+  it('keeps the centre 3:4 part of landscape and tall frames', () => {
+    expect(crop34(1280, 960)).toEqual({ x: 280, y: 0, w: 720, h: 960 });
+    expect(crop34(1080, 1920)).toEqual({ x: 0, y: 240, w: 1080, h: 1440 });
+    expect(crop34(900, 1200)).toEqual({ x: 0, y: 0, w: 900, h: 1200 });
+  });
+});
