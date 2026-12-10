@@ -34,7 +34,9 @@ export default defineConfig({
       },
       workbox: {
         // Cache everything the app needs, fonts included, so it works with no reception.
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+        // The OCR engine and English model (public/ocr) are included, so scanning works offline.
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,gz}'],
+        maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         navigateFallback: `${BASE}index.html`,
       },
     }),

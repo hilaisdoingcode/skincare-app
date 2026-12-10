@@ -32,7 +32,7 @@ export function usageText(p: Product, days: { am: string[]; pm: string[] }[]): s
   return [part(am, 'בוקר'), part(pm, 'ערב')].filter(Boolean).join(' · ') || 'לא בשגרה';
 }
 
-export function ProductSheet({ product, isNew, onClose }: { product: Product; isNew?: boolean; onClose: () => void }) {
+export function ProductSheet({ product, isNew, onClose, onScan }: { product: Product; isNew?: boolean; onClose: () => void; onScan?: (id: string) => void }) {
   const { data, saveProduct, deleteProduct, toast } = useStore();
   const [editing, setEditing] = useState(!!isNew);
   const [draft, setDraft] = useState<Product>(product);
@@ -94,15 +94,22 @@ export function ProductSheet({ product, isNew, onClose }: { product: Product; is
             </button>
           </div>
         ) : (
-          <button
-            className="btn"
-            onClick={() => {
-              setDraft(current);
-              setEditing(true);
-            }}
-          >
-            עריכה
-          </button>
+          <div className="row-btns">
+            <button
+              className="btn"
+              onClick={() => {
+                setDraft(current);
+                setEditing(true);
+              }}
+            >
+              עריכה
+            </button>
+            {onScan && (
+              <button className="btn" onClick={() => onScan(current.id)}>
+                📷 סריקת התווית
+              </button>
+            )}
+          </div>
         )
       }
     >

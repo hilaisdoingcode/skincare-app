@@ -6,6 +6,7 @@ import { ACTIVE_BY_ID } from '../logic/kb';
 import { productActiveIds } from '../logic/inci';
 import { CATEGORY_LABEL, CATEGORY_ORDER } from '../logic/routine';
 import { daysBetween, fmtMonth, fmtSpan, toDay } from '../logic/dates';
+import { savedScan, Scan } from './Scan';
 import { blankProduct, expiryOf, ProductSheet, STATUS_LABEL, usageText } from './ProductSheet';
 
 type Filter = ProductStatus | 'all';
@@ -14,6 +15,8 @@ export function Products() {
   const { data } = useStore();
   const [filter, setFilter] = useState<Filter>('active');
   const [open, setOpen] = useState<{ p: Product; isNew?: boolean } | null>(null);
+  const [scan, setScan] = useState<{ targetId?: string } | null>(null);
+  const pending = scan ? null : savedScan();
   const today = toDay();
 
   const list = data.products
@@ -25,11 +28,22 @@ export function Products() {
       <PageHeader
         title="המוצרים שלי"
         end={
-          <button className="btn small primary" onClick={() => setOpen({ p: blankProduct(), isNew: true })}>
-            + מוצר
-          </button>
+          <div className="head-btns">
+            <button className="btn small" onClick={() => setScan({})}>
+              📷 סריקה
+            </button>
+            <button className="btn small primary" onClick={() => setOpen({ p: blankProduct(), isNew: true })}>
+              + מוצר
+            </button>
+          </div>
         }
       />
+      {pending && (
+        <button className="banner baseline" onClick={() => setScan({ targetId: pending.targetId })}>
+          <b>יש סריקה פתוחה</b>
+          <span>{pending.answer ? 'הדבקת תשובה מ-Claude. ' : ''}לחיצה כאן כדי להמשיך מאיפה שעצרת.</span>
+        </button>
+      )}
       <Segmented<Filter>
         value={filter}
         onChange={setFilter}
@@ -37,6 +51,7 @@ export function Products() {
           { value: 'active', label: 'בשימוש' },
           { value: 'paused', label: 'מושהים' },
           { value: 'finished', label: 'נגמרו' },
+          { value: 'wishlist', label: 'משאלות' },
           { value: 'all', label: 'הכול' },
         ]}
       />
@@ -85,7 +100,18 @@ export function Products() {
           );
         })}
       </ul>
-      {open && <ProductSheet product={open.p} isNew={open.isNew} onClose={() => setOpen(null)} />}
+      {open && (
+        <ProductSheet
+          product={open.p}
+          isNew={open.isNew}
+          onClose={() => setOpen(null)}
+          onScan={(id) => {
+            setOpen(null);
+            setScan({ targetId: id });
+          }}
+        />
+      )}
+      {scan && <Scan targetId={scan.targetId} onClose={() => setScan(null)} />}
     </div>
   );
 }
