@@ -77,10 +77,28 @@ export function profileText(p: AppData['profile']): string {
 - Allergies / sensitivities: ${p.allergies || 'none known'}${p.notes ? `\n- Notes: ${p.notes}` : ''}`;
 }
 
+/** Where the product info comes from, when it isn't a photo I attach: a database list, or only the name. */
+export interface ProductSource {
+  name: string;
+  brand?: string;
+  inci?: string;
+}
+
 /** The prompt for "analyze this product label for me". */
-export function buildProductPrompt(data: Pick<AppData, 'profile' | 'routine' | 'products'>, today = toDay()): string {
+export function buildProductPrompt(data: Pick<AppData, 'profile' | 'routine' | 'products'>, today = toDay(), source?: ProductSource): string {
   const p = data.profile;
-  return `You are helping me evaluate a skincare product for my personal skincare app. I attached a photo of the product's ingredient list (and maybe the front of the package).
+  const what = source ? `"${source.name}"${source.brand ? ` by ${source.brand}` : ''}` : '';
+  const intro = !source
+    ? "I attached a photo of the product's ingredient list (and maybe the front of the package)."
+    : source.inci
+      ? `The product is ${what}. Its ingredient list, from an open product database (it may have small errors or be an older version):\n${source.inci}`
+      : `The product is ${what}. I don't have its ingredient list.`;
+  const step1 = !source
+    ? 'Read the full INCI list from the photo (fix obvious reading errors).'
+    : source.inci
+      ? 'Check the INCI list above (fix obvious errors) and return it in "inci".'
+      : 'Give the current full INCI list of this product as published by the brand or major retailers. If you are not sure, or there are several versions, say so in "summary_he", and put in "inci" only what you are reasonably sure of.';
+  return `You are helping me evaluate a skincare product for my personal skincare app. ${intro}
 
 ## My skin
 - ${[p.sex, p.age ? `${p.age} years old` : ''].filter(Boolean).join(', ')}
@@ -97,7 +115,7 @@ ${productsText(data.products) || '- none'}
 ${routineText(data)}
 
 ## What I need
-1. Read the full INCI list from the photo (fix obvious reading errors).
+1. ${step1}
 2. Identify the active ingredients and their concentrations if stated or well known.
 3. Flag ingredients that may clog pores for acne-prone skin ("may be problematic for some people", not absolute).
 4. Judge how suitable it is for MY skin and goals, and whether it is worth buying given what I already use (does it add something, or duplicate a product I have?).

@@ -11,6 +11,9 @@ import { fuzzyInci, matchInci } from '../logic/inci';
 import { inciFromText, recognize } from '../logic/ocr';
 import { CATEGORY_LABEL, newId } from '../logic/routine';
 import { ACTIVE_BY_ID } from '../logic/kb';
+import { FindProduct, type FindMode } from '../components/FindProduct';
+import { Segmented } from '../components/ui';
+import type { FoundProduct } from '../logic/lookup';
 
 interface Draft {
   targetId?: string;
@@ -18,6 +21,10 @@ interface Draft {
   category: Category;
   text: string;
   answer: string;
+  brand?: string;
+  /** Where the ingredient list came from: a photo, or the open product database. */
+  source?: 'photo' | 'db';
+  mode?: FindMode;
 }
 
 const KEY = 'hilaglows.scan';
@@ -42,6 +49,15 @@ export function Scan({ targetId, onClose }: { targetId?: string; onClose: () => 
     return { targetId, name: '', category: target?.category ?? 'serum', text: '', answer: '' };
   });
   const up = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+  const mode: FindMode = draft.mode ?? (target ? 'photo' : 'barcode');
+  const [round, setRound] = useState(0);
+  const [query, setQuery] = useState(target ? [target.brand, target.name].filter(Boolean).join(' ') : '');
+  const fromDb = draft.source === 'db';
+  const onFound = (p: FoundProduct) =>
+    up({
+      ...(target ? {} : { name: p.name, brand: p.brand, category: p.category ?? draft.category }),
+      ...(p.inci ? { text: p.inci, source: 'db' as const } : {}),
+    });
   useEffect(() => localStorage.setItem(KEY, JSON.stringify(draft)), [draft]);
 
   const [image, setImage] = useState<{ file: File; url: string } | null>(null);
@@ -82,7 +98,7 @@ export function Scan({ targetId, onClose }: { targetId?: string; onClose: () => 
     setOcr({ progress: 0, status: '' });
     try {
       const text = await recognize(file, (progress, status) => setOcr({ progress, status }));
-      up({ text });
+      up({ text, source: 'photo' });
       if (!text.trim()) setOcrError('לא הצלחתי לקרוא טקסט מהתמונה. כדאי לצלם שוב, קרוב יותר ובאור טוב.');
     } catch {
       setOcrError('זיהוי הטקסט לא הצליח. אפשר לנסות שוב, או להעתיק את הטקסט מהתמונה בעזרת האייפון ולהדביק כאן.');
@@ -113,8 +129,10 @@ export function Scan({ targetId, onClose }: { targetId?: string; onClose: () => 
     id: newId(),
     name: draft.name.trim(),
     category: draft.category,
+    brand: draft.brand,
     inci,
-    actives: [...new Set(found.map((m) => m.id))].map((id) => ({ id, verified: true })),
+    // From the label they count as checked; from the database they still need a look at the box.
+    actives: [...new Set(found.map((m) => m.id))].map((id) => (fromDb ? { id, verified: false, source: 'Open Beauty Facts' } : { id, verified: true })),
     status,
     createdAt: new Date().toISOString(),
   });
@@ -122,12 +140,12 @@ export function Scan({ targetId, onClose }: { targetId?: string; onClose: () => 
   const saveToTarget = () => {
     if (!target) return;
     const ids = new Set(found.map((m) => m.id));
-    saveProduct({ ...target, inci, actives: target.actives.map((a) => (ids.has(a.id) ? { ...a, verified: true, source: undefined } : a)) });
+    saveProduct({ ...target, inci, actives: fromDb ? target.actives : target.actives.map((a) => (ids.has(a.id) ? { ...a, verified: true, source: undefined } : a)) });
     finish('רשימת הרכיבים נשמרה ✓');
   };
 
   const copyPrompt = async () => {
-    const text = buildProductPrompt(data);
+    const text = buildProductPrompt(data, undefined, claudeSource);
     try {
       await navigator.clipboard.writeText(text);
       toast('ההוראות הועתקו ✓');
@@ -156,6 +174,11 @@ export function Scan({ targetId, onClose }: { targetId?: string; onClose: () => 
     }
   };
 
+  // No photo to attach: Claude works from the database list, or finds the list by the name.
+  const productName = target ? target.name : draft.name.trim();
+  const productBrand = target ? target.brand : draft.brand;
+  const claudeSource =
+    fromDb && inci.length ? { name: productName || 'Unknown product', brand: productBrand, inci: draft.text } : !inci.length && productName && mode !== 'photo' ? { name: productName, brand: productBrand } : undefined;
   const canShare = !!image && typeof navigator.canShare === 'function' && navigator.canShare({ files: [image.file] });
   const r = parsed.r;
 
@@ -163,7 +186,20 @@ export function Scan({ targetId, onClose }: { targetId?: string; onClose: () => 
     <Sheet open onClose={onClose} title={target ? `סריקת תווית: ${target.short || target.name}` : 'סריקת מוצר'}>
       <div className="scan">
         <section>
-          <h3>1. צילום רשימת הרכיבים</h3>
+          <h3>1. מציאת רשימת הרכיבים</h3>
+          <Segmented<FindMode>
+            value={mode}
+            onChange={(m) => up({ mode: m })}
+            options={[
+              { value: 'barcode', label: 'ברקוד' },
+              { value: 'name', label: 'שם המוצר' },
+              { value: 'photo', label: 'צילום הרכיבים' },
+            ]}
+          />
+          {mode !== 'photo' && <FindProduct key={round} mode={mode} setMode={(m) => up({ mode: m })} query={query} setQuery={setQuery} onFound={onFound} />}
+        </section>
+        {mode === 'photo' && (
+        <section>
           <p className="muted small">מצלמים רק את רשימת הרכיבים (Ingredients), קרוב, ישר ובאור טוב. אפשר גם לבחור תמונה מהגלריה.</p>
           <label className={`btn big${ocr ? ' disabled' : ''}`}>
             📷 צילום או בחירת תמונה
@@ -180,6 +216,7 @@ export function Scan({ targetId, onClose }: { targetId?: string; onClose: () => 
           )}
           {ocrError && <p className="error-text">{ocrError}</p>}
         </section>
+        )}
 
         <section>
           <Field label="רשימת הרכיבים" hint="אפשר לתקן כאן טעויות בזיהוי, או להדביק טקסט שהעתקת מהתמונה באייפון.">
@@ -246,7 +283,11 @@ export function Scan({ targetId, onClose }: { targetId?: string; onClose: () => 
 
         <section className="claude-box">
           <h3>{inci.length >= 8 ? '3.' : '2.'} ניתוח מעמיק עם Claude (בחינם)</h3>
-          <p className="small">Claude יקרא את התווית, יבדוק מה מתאים לעור שלך ולמוצרים שכבר יש לך, וימליץ איך ומתי להשתמש.</p>
+          <p className="small">
+            {claudeSource && !claudeSource.inci
+              ? 'אין רשימת רכיבים? Claude ימצא אותה לפי שם המוצר, יבדוק מה מתאים לעור שלך ולמוצרים שכבר יש לך, וימליץ איך ומתי להשתמש.'
+              : 'Claude יקרא את הרכיבים, יבדוק מה מתאים לעור שלך ולמוצרים שכבר יש לך, וימליץ איך ומתי להשתמש.'}
+          </p>
           <ol className="steps">
             <li>
               <button className="btn small primary" onClick={copyPrompt}>
@@ -258,7 +299,7 @@ export function Scan({ targetId, onClose }: { targetId?: string; onClose: () => 
               <a className="btn small" href={CLAUDE_URL} target="_blank" rel="noreferrer">
                 פתיחת Claude
               </a>{' '}
-              ושם: ➕ לצירוף תמונה של התווית, ואז הדבקת ההוראות ושליחה.
+              {claudeSource ? 'ושם מדביקים את ההוראות ושולחים (בלי תמונה).' : 'ושם: ➕ לצירוף תמונה של התווית, ואז הדבקת ההוראות ושליחה.'}
               {canShare && (
                 <>
                   {' '}
@@ -347,7 +388,8 @@ export function Scan({ targetId, onClose }: { targetId?: string; onClose: () => 
               if (!confirm('להתחיל סריקה חדשה? מה שמולא כאן יימחק.')) return;
               clearScan();
               setImage(null);
-              setDraft({ targetId, name: '', category: target?.category ?? 'serum', text: '', answer: '' });
+              setRound((n) => n + 1);
+              setDraft({ targetId, name: '', category: target?.category ?? 'serum', text: '', answer: '', mode });
             }}
           >
             התחלה מחדש

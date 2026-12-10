@@ -521,3 +521,64 @@ details.inci-box > .prices { margin-top: 10px; }
 .guide-part summary::after { content: '+'; color: var(--muted); font-size: 20px; font-weight: 400; }
 .guide-part[open] summary::after { content: '−'; }
 .guide-part ol { margin: 10px 0 0; padding-inline-start: 20px; display: grid; gap: 8px; font-size: 15px; line-height: 1.55; }
+
+/* ---------- Barcode / name lookup ---------- */
+.find { display: grid; gap: 10px; margin-top: 10px; }
+.find-row { display: flex; gap: 8px; }
+.find-row input { flex: 1; min-width: 0; }
+.find-row .btn { flex: none; }
+.find-busy { margin: 0; color: var(--accent); font-weight: 500; font-size: 14px; animation: breathe 1.4s ease-in-out infinite; }
+.found-card { display: grid; gap: 8px; background: var(--ok-soft); border-radius: 16px; padding: 12px 14px; }
+.found-card p { margin: 0; }
+.found-top { display: flex; gap: 10px; align-items: center; }
+.found-top .grow { display: grid; gap: 2px; min-width: 0; }
+.found-check { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--ok); color: #fff; display: grid; place-items: center; font-size: 14px; }
+.find-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.find-list button { width: 100%; display: flex; align-items: center; gap: 10px; background: var(--surface); border: 0; border-radius: 14px; padding: 10px 12px; text-align: inherit; min-height: 56px; }
+.find-list .grow { display: grid; gap: 2px; min-width: 0; }
+.find-list .chip { flex: none; }
+.tiny { font-size: 12px; margin: 0; }
+@keyframes breathe { 50% { opacity: 0.45; } }
+
+/* ---------- Glow: a soft, pearly sheen on the calm gray and navy ---------- */
+:root {
+  --glow: rgba(1, 33, 105, 0.28);
+  --pearl: linear-gradient(155deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 42%);
+}
+/* A soft halo of light behind the top of every screen. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: -20vh -30vw auto;
+  height: 62vh;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(48% 52% at 72% 38%, rgba(196, 210, 240, 0.55), transparent 70%),
+    radial-gradient(40% 46% at 22% 30%, rgba(236, 230, 244, 0.7), transparent 72%);
+}
+html, body { background: transparent; }
+html { background: var(--bg); }
+/* Cards catch the light on their top edge. */
+.card, .eval-card, .price-list li, .chart-card { background-image: var(--pearl); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(29, 32, 41, 0.04), 0 10px 28px rgba(29, 32, 41, 0.05); }
+/* Glossy navy buttons with a soft blue glow. */
+.btn.primary {
+  background: linear-gradient(180deg, #0b318c 0%, #012169 55%, #011a55 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 18px var(--glow);
+}
+.btn.primary:active { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 2px 8px var(--glow); }
+/* The routine progress shines as it fills. */
+.progress div { background: linear-gradient(90deg, #6f8fd6, #012169); box-shadow: 0 0 10px rgba(1, 33, 105, 0.35); position: relative; overflow: hidden; }
+.progress div::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.55) 50%, transparent 80%); transform: translateX(-100%); animation: sheen 2.8s ease-in-out infinite; }
+.step.on .step-check { background: radial-gradient(circle at 35% 30%, #2d55b5, #012169 70%); box-shadow: 0 0 0 4px rgba(1, 33, 105, 0.08), 0 4px 12px var(--glow); }
+/* The active tab glows softly. */
+.tabbar button.on .icon { filter: drop-shadow(0 2px 6px rgba(1, 33, 105, 0.35)); }
+/* Chart line and the finished routine get a little light too. */
+.ch-line { filter: drop-shadow(0 2px 4px rgba(1, 33, 105, 0.25)); }
+.all-done { background: linear-gradient(100deg, var(--accent) 30%, #8fa8e6 50%, var(--accent) 70%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 3s linear infinite; }
+.today-head h1 { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8), 0 6px 22px rgba(1, 33, 105, 0.12); }
+@keyframes sheen { 60%, 100% { transform: translateX(100%); } }
+@keyframes shimmer { to { background-position: -220% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .progress div::after, .all-done, .find-busy { animation: none; }
+}

@@ -100,6 +100,14 @@ describe('buildProductPrompt', () => {
     expect(text).toContain(PRODUCT_SCHEMA);
     expect(text).toContain('niacinamide');
     expect(text).toContain('```json');
+    expect(text).toContain('attached a photo');
+  });
+  it('asks Claude to find the list when only the name is known', () => {
+    const d = emptyData();
+    expect(buildProductPrompt(d, '2026-12-10', { name: 'Foaming Cleanser', brand: 'CeraVe' })).toContain(`"Foaming Cleanser" by CeraVe. I don't have its ingredient list`);
+    const withList = buildProductPrompt(d, '2026-12-10', { name: 'X', inci: 'Aqua, Glycerin' });
+    expect(withList).toContain('Aqua, Glycerin');
+    expect(withList).not.toContain('attached a photo');
   });
 });
 
