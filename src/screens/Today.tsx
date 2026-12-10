@@ -203,7 +203,7 @@ export function Today({
 
       <Disclaimer />
       {editOpen && <TodayEdit date={today} slot={slot} onClose={() => setEditOpen(false)} />}
-      {scanOpen && <Scan onClose={() => setScanOpen(false)} />}
+      {scanOpen && <Scan onClose={() => setScanOpen(false)} onSaved={goProduct} />}
     </div>
   );
 }

@@ -42,7 +42,7 @@ export function savedScan(): Draft | null {
 }
 const clearScan = () => localStorage.removeItem(KEY);
 
-export function Scan({ targetId, onClose }: { targetId?: string; onClose: () => void }) {
+export function Scan({ targetId, onClose, onSaved }: { targetId?: string; onClose: () => void; onSaved?: (id: string) => void }) {
   const { data, saveProduct, toast } = useStore();
   const target = targetId ? data.products.find((p) => p.id === targetId) : undefined;
   const [draft, setDraft] = useState<Draft>(() => {
@@ -119,6 +119,46 @@ export function Scan({ targetId, onClose }: { targetId?: string; onClose: () => 
     clearScan();
     onClose();
   };
+
+  /** Save to the wishlist, then open the product so prices can be added right away. */
+  const toWishlist = (p: Product) => {
+    saveProduct({ ...p, status: 'wishlist' });
+    finish('נשמר ברשימת המשאלות ✓ אפשר להוסיף מחירים');
+    onSaved?.(p.id);
+  };
+
+  const cancel = () => {
+    if ((draft.text || draft.answer) && !confirm('לבטל את המוצר? הוא לא יישמר, ומה שמולא כאן יימחק.')) return;
+    clearScan();
+    onClose();
+  };
+
+  /** The three choices after scanning a new product. */
+  const choices = (forRoutine: () => void, forWishlist: () => void) => (
+    <div className="choices">
+      <button className="choice primary" onClick={forRoutine}>
+        <span className="choice-ico">🧴</span>
+        <span className="grow">
+          <b>הוספה לשגרת הטיפוח</b>
+          <span>בוחרים בוקר או ערב ובאילו ימים</span>
+        </span>
+      </button>
+      <button className="choice" onClick={forWishlist}>
+        <span className="choice-ico">🛍️</span>
+        <span className="grow">
+          <b>הוספה לרשימת המשאלות</b>
+          <span>ושם אפשר להשוות מחירים בין חנויות</span>
+        </span>
+      </button>
+      <button className="choice cancel" onClick={cancel}>
+        <span className="choice-ico">✕</span>
+        <span className="grow">
+          <b>ביטול ומחיקה</b>
+          <span>המוצר לא יישמר</span>
+        </span>
+      </button>
+    </div>
+  );
 
   const needName = () => {
     if (draft.name.trim()) return false;
@@ -279,21 +319,10 @@ export function Scan({ targetId, onClose }: { targetId?: string; onClose: () => 
                   שמירת הרכיבים ב{target.short || target.name}
                 </button>
               ) : (
-                <>
-                  <button className="btn primary" onClick={() => !needName() && setRoutineFor({ p: fromText('active') })}>
-                    הוספה לשגרה
-                  </button>
-                  <button
-                    className="btn"
-                    onClick={() => {
-                      if (needName()) return;
-                      saveProduct(fromText('wishlist'));
-                      finish('נשמר ברשימת המשאלות ✓');
-                    }}
-                  >
-                    לרשימת המשאלות
-                  </button>
-                </>
+                choices(
+                  () => !needName() && setRoutineFor({ p: fromText('active') }),
+                  () => !needName() && toWishlist(fromText('wishlist')),
+                )
               )}
             </div>
           </section>
@@ -371,29 +400,15 @@ export function Scan({ targetId, onClose }: { targetId?: string; onClose: () => 
                   עדכון {target.short || target.name} לפי התשובה
                 </button>
               ) : (
-                <>
-                  <button
-                    className="btn primary"
-                    onClick={() =>
-                      setRoutineFor({
-                        p: { ...toProduct(r), status: 'active' },
-                        days: suggestedDays(r.usage),
-                        slot: r.usage.timeOfDay === 'am' ? 'am' : r.usage.timeOfDay === 'pm' ? 'pm' : undefined,
-                      })
-                    }
-                  >
-                    הוספה לשגרה
-                  </button>
-                  <button
-                    className="btn"
-                    onClick={() => {
-                      saveProduct(toProduct(r));
-                      finish('נשמר ברשימת המשאלות ✓');
-                    }}
-                  >
-                    לרשימת המשאלות
-                  </button>
-                </>
+                choices(
+                  () =>
+                    setRoutineFor({
+                      p: { ...toProduct(r), status: 'active' },
+                      days: suggestedDays(r.usage),
+                      slot: r.usage.timeOfDay === 'am' ? 'am' : r.usage.timeOfDay === 'pm' ? 'pm' : undefined,
+                    }),
+                  () => toWishlist(toProduct(r)),
+                )
               )}
             </div>
           </section>

@@ -14,8 +14,8 @@ import { bestPriceText } from '../components/Prices';
 type Filter = ProductStatus | 'all';
 
 export function Products({ openId, onOpened }: { openId?: string | null; onOpened?: () => void }) {
-  const { data } = useStore();
-  const [filter, setFilter] = useState<Filter>('active');
+  const { data, get } = useStore();
+  const [filter, setFilter] = useState<Filter>(() => (openId && data.products.find((x) => x.id === openId)?.status === 'wishlist' ? 'wishlist' : 'active'));
   const [open, setOpen] = useState<{ p: Product; isNew?: boolean } | null>(() => {
     const p = openId ? data.products.find((x) => x.id === openId) : undefined;
     return p ? { p } : null;
@@ -123,7 +123,19 @@ export function Products({ openId, onOpened }: { openId?: string | null; onOpene
           }}
         />
       )}
-      {scan && <Scan targetId={scan.targetId} onClose={() => setScan(null)} />}
+      {scan && (
+        <Scan
+          targetId={scan.targetId}
+          onClose={() => setScan(null)}
+          onSaved={(id) => {
+            const saved = get().products.find((x) => x.id === id);
+            if (saved) {
+              setFilter('wishlist');
+              setOpen({ p: saved });
+            }
+          }}
+        />
+      )}
     </div>
   );
 }
