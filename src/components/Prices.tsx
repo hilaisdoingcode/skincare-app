@@ -114,7 +114,7 @@ export function PriceSection({ product }: { product: Product }) {
           </div>
           <div className="two">
             <Field label="מתי ראית את המחיר">
-              <input type="date" value={draft.date} max={toDay()} onChange={(e) => up({ date: e.target.value })} />
+              <input type="date" value={draft.date} max={toDay(new Date())} onChange={(e) => up({ date: e.target.value })} />
             </Field>
             <Field label="קישור (לא חובה)">
               <input type="url" value={draft.url} onChange={(e) => up({ url: e.target.value })} placeholder="https://" dir="ltr" />

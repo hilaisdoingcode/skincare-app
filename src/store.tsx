@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AppData, DayOverride, Product, Routine, SessionKey } from './types';
 import { kvSet, loadAll, requestPersistence, saveAll } from './data/db';
+import { fixLateNight } from './logic/routine';
 
 interface Store {
   data: AppData;
@@ -30,7 +31,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const ref = useRef<AppData | null>(null);
 
   useEffect(() => {
-    loadAll().then((d) => {
+    loadAll().then((loaded) => {
+      // Evening routines ticked after midnight (before the 3:30 day start) go back to their evening.
+      const fix = fixLateNight(loaded);
+      const d = fix ? { ...loaded, ...fix } : loaded;
+      if (fix) for (const [k, v] of Object.entries(fix)) void kvSet(k as keyof AppData, v as never);
       ref.current = d;
       setData(d);
     });

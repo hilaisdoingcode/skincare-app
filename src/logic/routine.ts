@@ -1,5 +1,5 @@
 import type { AppData, Category, Product, SessionKey, Slot } from '../types';
-import { addDays, daysBetween, toDay, weekday } from './dates';
+import { addDays, dayBefore, daysBetween, savedLateNight, toDay, weekday } from './dates';
 import { productActiveIds } from './inci';
 import { ACTIVE_BY_ID } from './kb';
 
@@ -111,3 +111,33 @@ export function daysSinceBackup(lastBackupAt: string | undefined, today = toDay(
 }
 
 export const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
+/**
+ * Before the day started at 3:30, an evening routine done after midnight was saved on the next day.
+ * Move those (and daily check-ins saved then) back to the evening they belong to.
+ * Returns only the parts that changed, or null.
+ */
+export function fixLateNight(data: Pick<AppData, 'logs' | 'daily'>): Partial<Pick<AppData, 'logs' | 'daily'>> | null {
+  const out: Partial<Pick<AppData, 'logs' | 'daily'>> = {};
+  let logs: AppData['logs'] | null = null;
+  for (const [key, log] of Object.entries(data.logs)) {
+    const [day, slot] = key.split('|');
+    if (slot !== 'pm' || !log.done.length || !savedLateNight(log.updatedAt, day)) continue;
+    logs ??= { ...data.logs };
+    const prevKey = sessionKey(dayBefore(day), 'pm');
+    const prev = logs[prevKey];
+    logs[prevKey] = { done: [...new Set([...(prev?.done ?? []), ...log.done])], updatedAt: log.updatedAt };
+    delete logs[key];
+  }
+  if (logs) out.logs = logs;
+  let daily: AppData['daily'] | null = null;
+  for (const [day, c] of Object.entries(data.daily)) {
+    const prev = dayBefore(day);
+    if (!savedLateNight(c.savedAt, day) || (daily ?? data.daily)[prev]) continue;
+    daily ??= { ...data.daily };
+    daily[prev] = { ...c, date: prev };
+    delete daily[day];
+  }
+  if (daily) out.daily = daily;
+  return logs || daily ? out : null;
+}

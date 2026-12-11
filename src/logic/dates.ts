@@ -1,6 +1,20 @@
 /** Dates are local calendar days, 'YYYY-MM-DD'. */
 
-export function toDay(d: Date = new Date()): string {
+/** The skincare day starts at 3:30 at night, not at midnight: a routine done at 1:00 still belongs to the evening before. */
+export const DAY_STARTS_MIN = 3 * 60 + 30;
+
+/** Minutes since local midnight. */
+export const minutesOf = (d: Date) => d.getHours() * 60 + d.getMinutes();
+
+/**
+ * With no argument: today's skincare day (until 3:30 at night it's still yesterday).
+ * With a date: that date's calendar day.
+ */
+export function toDay(d?: Date): string {
+  if (!d) {
+    const now = new Date();
+    d = minutesOf(now) < DAY_STARTS_MIN ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12) : now;
+  }
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
@@ -65,8 +79,22 @@ export function fmtSpan(days: number): string {
   return months === 1 ? 'חודש' : `${months} חודשים`;
 }
 
-/** AM until 15:00, PM after. */
+/** Morning from 3:30 at night until 15:00, evening after (and until 3:30). */
 export function slotNow(d: Date = new Date()): 'am' | 'pm' {
-  const h = d.getHours();
-  return h >= 4 && h < 15 ? 'am' : 'pm';
+  const m = minutesOf(d);
+  return m >= DAY_STARTS_MIN && m < 15 * 60 ? 'am' : 'pm';
 }
+
+/** The calendar day before 'YYYY-MM-DD'. */
+const dayBefore = (day: string) => {
+  const [y, m, d] = day.split('-').map(Number);
+  return toDay(new Date(y, m - 1, d - 1, 12));
+};
+
+/** True when a save at `iso` happened between midnight and 3:30 at the start of `day` - so it really belongs to the day before. */
+export function savedLateNight(iso: string | undefined, day: string): boolean {
+  if (!iso) return false;
+  const at = new Date(iso);
+  return !isNaN(+at) && toDay(at) === day && minutesOf(at) < DAY_STARTS_MIN;
+}
+export { dayBefore };

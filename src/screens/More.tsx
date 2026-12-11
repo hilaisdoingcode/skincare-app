@@ -279,7 +279,7 @@ function BaselinePage({ onBack }: { onBack: () => void }) {
           <input
             type="date"
             value={data.meta.baselineStart ?? ''}
-            max={toDay()}
+            max={toDay(new Date())}
             onChange={(e) => {
               set('meta', { ...data.meta, baselineStart: e.target.value || undefined });
               toast('נשמר ✓');
