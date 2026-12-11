@@ -5,7 +5,7 @@ import { useStore } from '../store';
 import { Disclaimer, Segmented, Sheet } from '../components/ui';
 import { IssueList } from '../components/Issues';
 import { checkSession } from '../logic/conflicts';
-import { fmtLong, fmtSpan, slotNow, toDay, weekday } from '../logic/dates';
+import { dayBefore, fmtLong, fmtSpan, slotNow, toDay, weekday } from '../logic/dates';
 import { cycleOn, PHASE_LABEL, skinNote } from '../logic/cycle';
 import { weeklyStatus } from './WeeklyCheckin';
 import { expiring, expiryText } from '../logic/expiry';
@@ -37,10 +37,13 @@ export function Today({
   const [slot, setSlot] = useState<Slot>(slotNow());
   const [editOpen, setEditOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
+  // Look back at yesterday's routine, to tick (or untick) it after the fact.
+  const [onYesterday, setOnYesterday] = useState(false);
+  const day = onYesterday ? dayBefore(today) : today;
 
   const byId = useMemo(() => Object.fromEntries(data.products.map((p) => [p.id, p])), [data.products]);
-  const session = sessionFor(data, today, slot);
-  const key = sessionKey(today, slot);
+  const session = sessionFor(data, day, slot);
+  const key = sessionKey(day, slot);
   const done = data.logs[key]?.done ?? [];
   const steps = session.steps.map((id) => byId[id]).filter((p): p is Product => !!p);
   const doneCount = steps.filter((p) => done.includes(p.id)).length;
@@ -134,6 +137,22 @@ export function Today({
         </button>
       )}
 
+      {onYesterday ? (
+        <div className="yesterday-bar">
+          <span>
+            <b>אתמול · {fmtLong(day)}</b>
+            <span>אפשר לסמן או להוריד וי בדיעבד</span>
+          </span>
+          <button className="btn small" onClick={() => setOnYesterday(false)}>
+            חזרה להיום
+          </button>
+        </div>
+      ) : (
+        <button className="link-btn yesterday-link" onClick={() => setOnYesterday(true)}>
+          → לשגרה של אתמול
+        </button>
+      )}
+
       <Segmented<Slot>
         value={slot}
         onChange={setSlot}
@@ -143,10 +162,13 @@ export function Today({
         ]}
       />
 
-      <section className="card session">
+      <section className={`card session${onYesterday ? ' past' : ''}`}>
         <div className="session-head">
           <div>
-            <h2>{slot === 'am' ? 'שגרת בוקר' : 'שגרת ערב'}</h2>
+            <h2>
+              {slot === 'am' ? 'שגרת בוקר' : 'שגרת ערב'}
+              {onYesterday ? ' של אתמול' : ''}
+            </h2>
             {session.theme && <div className="theme-chip">{session.theme}</div>}
           </div>
           {!session.skipped && steps.length > 0 && (
@@ -163,7 +185,7 @@ export function Today({
 
         {session.skipped ? (
           <div className="skipped">
-            <p>דילגת על השגרה הזו היום.</p>
+            <p>דילגת על השגרה הזו {onYesterday ? 'אתמול' : 'היום'}.</p>
             <button className="btn small" onClick={() => setOverride(key, null)}>
               ביטול הדילוג
             </button>
@@ -194,11 +216,13 @@ export function Today({
           </ol>
         )}
         {allDone && <p className="all-done">✨ השגרה הושלמה. כל הכבוד!</p>}
-        {session.changed && !session.skipped && <p className="muted small">היום יש שינוי חד-פעמי בשגרה הזו.</p>}
+        {session.changed && !session.skipped && <p className="muted small">{onYesterday ? 'אתמול' : 'היום'} היה שינוי חד-פעמי בשגרה הזו.</p>}
         <IssueList issues={issues} showWhere={false} />
-        <button className="link-btn" onClick={() => setEditOpen(true)}>
-          שינוי להיום בלבד
-        </button>
+        {!onYesterday && (
+          <button className="link-btn" onClick={() => setEditOpen(true)}>
+            שינוי להיום בלבד
+          </button>
+        )}
       </section>
 
       <Disclaimer />
