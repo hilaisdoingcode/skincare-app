@@ -5,13 +5,17 @@ import { useStore } from '../store';
 import { Disclaimer, Segmented, Sheet } from '../components/ui';
 import { IssueList } from '../components/Issues';
 import { checkSession } from '../logic/conflicts';
-import { dayBefore, fmtLong, fmtSpan, slotNow, toDay, weekday } from '../logic/dates';
+import { dayBefore, DAY_STARTS_MIN, daysBetween, fmtLong, minutesOf, fmtSpan, slotNow, toDay, weekday } from '../logic/dates';
 import { cycleOn, PHASE_LABEL, skinNote } from '../logic/cycle';
 import { weeklyStatus } from './WeeklyCheckin';
 import { expiring, expiryText } from '../logic/expiry';
 import { Scan } from './Scan';
 import type { CheckinPage } from './CheckIn';
-import { baselineInfo, CATEGORY_LABEL, daysSinceBackup, insertInOrder, sessionFor, sessionKey, tipFor } from '../logic/routine';
+import { baselineInfo, CATEGORY_LABEL, missedSessions, productIcon, daysSinceBackup, insertInOrder, sessionFor, sessionKey, tipFor } from '../logic/routine';
+
+/** From this hour, an unfilled daily check-in pops up once when the app opens. */
+const CHECKIN_NUDGE_HOUR = 20;
+const NUDGE_KEY = 'hilaglows.checkinNudged';
 
 function greeting(d = new Date()) {
   const h = d.getHours();
@@ -32,7 +36,7 @@ export function Today({
   goPlans: () => void;
   goProduct: (id: string) => void;
 }) {
-  const { data, toggleStep, setOverride } = useStore();
+  const { data, get, set, toggleStep, setOverride } = useStore();
   const today = toDay();
   const [slot, setSlot] = useState<Slot>(slotNow());
   const [editOpen, setEditOpen] = useState(false);
@@ -56,6 +60,18 @@ export function Today({
   const needBackup = sinceBackup == null ? installedDays >= 1 : sinceBackup >= 30;
   const cycle = cycleOn(data.cycle.periods, today, data.cycle.periodEnds);
   const daily = data.daily[today];
+
+  // Yesterday's routine not finished: a red alert until it's ticked or confirmed.
+  const yesterday = dayBefore(today);
+  const installedDay = toDay(new Date(data.meta.installedAt));
+  const missed = daysBetween(installedDay, yesterday) >= 1 && data.meta.missedOkFor !== yesterday ? missedSessions(data, yesterday) : [];
+
+  // In the evening, a one-time nudge to fill the daily check-in.
+  const [nudge, setNudge] = useState(() => !daily && (new Date().getHours() >= CHECKIN_NUDGE_HOUR || minutesOf(new Date()) < DAY_STARTS_MIN) && localStorage.getItem(NUDGE_KEY) !== today);
+  const closeNudge = () => {
+    localStorage.setItem(NUDGE_KEY, today);
+    setNudge(false);
+  };
   const weekly = weeklyStatus(data.weekly, today);
   const plans = useMemo(() => plansSummary(data, today), [data, today]);
   const expiringNow = useMemo(() => expiring(data.products, today), [data.products, today]);
@@ -78,6 +94,28 @@ export function Today({
         {cycle?.phase === 'pre' && <p className="muted small cycle-note">{skinNote(cycle)}</p>}
       </header>
 
+      {missed.length > 0 && !onYesterday && (
+        <div className="banner missed" role="alert">
+          <b>
+            ⚠️ {missed.map((m) => `שגרת ה${m.slot === 'am' ? 'בוקר' : 'ערב'} (${m.done}/${m.total})`).join(' ו')} של אתמול לא הושלמ{missed.length > 1 ? 'ו' : 'ה'}
+          </b>
+          <span>אם עשית ולא סימנת, אפשר לעדכן עכשיו. אם באמת לא עשית, לוחצים אישור.</span>
+          <div className="row-btns">
+            <button
+              className="btn small"
+              onClick={() => {
+                setSlot(missed[0].slot);
+                setOnYesterday(true);
+              }}
+            >
+              עדכון
+            </button>
+            <button className="btn small ghost" onClick={() => set('meta', { ...get().meta, missedOkFor: yesterday })}>
+              אישור, לא עשיתי
+            </button>
+          </div>
+        </div>
+      )}
       {baseline?.active && (
         <div className="banner baseline">
           <b>תקופת בסיס · {baseline.daysLeft === 1 ? 'נשאר יום אחד' : `נשארו ${baseline.daysLeft} ימים`}</b>
@@ -114,6 +152,25 @@ export function Today({
         </button>
       )}
 
+      {nudge && (
+        <Sheet open onClose={closeNudge} title="🌙 צ׳ק-אין יומי">
+          <p>עוד לא מילאת את הצ׳ק-אין של היום. זה לוקח פחות מ-30 שניות.</p>
+          <div className="row-btns">
+            <button
+              className="btn primary"
+              onClick={() => {
+                closeNudge();
+                goCheckin('daily');
+              }}
+            >
+              למלא עכשיו
+            </button>
+            <button className="btn ghost" onClick={closeNudge}>
+              אחר כך
+            </button>
+          </div>
+        </Sheet>
+      )}
       {daily ? (
         <button className="checkin-done" onClick={() => goCheckin('daily')}>
           ✓ הצ׳ק-אין היומי מולא · {daily.red + daily.white} פצעונים
@@ -201,6 +258,9 @@ export function Today({
                 <li key={p.id + i}>
                   <button className={`step${on ? ' on' : ''}`} onClick={() => toggleStep(key, p.id)} aria-pressed={on}>
                     <span className="step-check">{on ? '✓' : i + 1}</span>
+                    <span className="prod-ico" aria-hidden>
+                      {productIcon(p)}
+                    </span>
                     <span className="step-body">
                       <span className="step-name">{p.name}</span>
                       <span className="step-meta">

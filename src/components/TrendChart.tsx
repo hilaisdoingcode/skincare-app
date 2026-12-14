@@ -7,7 +7,7 @@ import { SCALES } from '../logic/scales';
 
 const H = 220;
 const PAD = { l: 28, r: 36, t: 26, b: 26 };
-const short = (d: string) => `${Number(d.slice(8))}.${Number(d.slice(5, 7))}`;
+const short = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 const r1 = (v: number) => (Math.round(v * 10) / 10).toString();
 
 /** One metric over time: daily points, a smoothed line, pre-period bands and numbered product markers. */

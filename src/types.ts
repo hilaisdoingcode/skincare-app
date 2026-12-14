@@ -57,6 +57,8 @@ export interface PriceEntry {
 export interface Product {
   id: string;
   name: string;
+  /** Small emoji shown next to the product; the category's icon when not set. */
+  icon?: string;
   /** Short label for the week view, e.g. "Retinol". */
   short?: string;
   brand?: string;
@@ -127,6 +129,8 @@ export interface Meta {
   lastBackupAt?: string;
   /** Last time the user dismissed the baseline warning in the routine editor (day). */
   baselineWarnedOn?: string;
+  /** The day whose unfinished routine the user confirmed as "right, I didn't do it". */
+  missedOkFor?: string;
 }
 
 /** Key = 'YYYY-MM-DD|am' or 'YYYY-MM-DD|pm'. */

@@ -11,7 +11,7 @@ import { expiryOf, expiryText } from '../logic/expiry';
 import { evaluateProduct } from '../logic/evaluate';
 import { ACTIVES, ACTIVE_BY_ID } from '../logic/kb';
 import { matchInci, productActiveIds } from '../logic/inci';
-import { CATEGORY_LABEL, newId } from '../logic/routine';
+import { CATEGORY_LABEL, newId, CATEGORY_ICON, ICON_CHOICES, productIcon } from '../logic/routine';
 import { addMonths, daysBetween, DAY_NAMES, fmtDate, fmtSpan, toDay } from '../logic/dates';
 
 export const STATUS_LABEL: Record<ProductStatus, string> = { active: 'בשימוש', paused: 'מושהה', finished: 'נגמר', wishlist: 'רשימת משאלות' };
@@ -122,6 +122,9 @@ export function ProductSheet({ product, isNew, onClose, onScan }: { product: Pro
       {!editing ? (
         <>
           <div className="prod-head">
+            <span className="prod-ico big" aria-hidden>
+              {productIcon(p)}
+            </span>
             {p.brand && <div className="muted">{p.brand}</div>}
             <div className="chips">
               <span className="chip">{CATEGORY_LABEL[p.category]}</span>
@@ -237,6 +240,21 @@ export function ProductSheet({ product, isNew, onClose, onScan }: { product: Pro
           </Field>
           <Field label="שם קצר" hint="לתצוגת השבוע, למשל Retinol">
             <input value={draft.short ?? ''} onChange={(e) => up({ short: e.target.value || undefined })} dir="auto" />
+          </Field>
+          <Field label="אייקון" hint="מופיע ליד המוצר בשגרה">
+            <div className="icon-pick">
+              {[...new Set([CATEGORY_ICON[draft.category], ...ICON_CHOICES])].map((ic) => (
+                <button
+                  key={ic}
+                  type="button"
+                  className={productIcon(draft) === ic ? 'on' : ''}
+                  aria-pressed={productIcon(draft) === ic}
+                  onClick={() => up({ icon: ic === CATEGORY_ICON[draft.category] ? undefined : ic })}
+                >
+                  {ic}
+                </button>
+              ))}
+            </div>
           </Field>
           <Field label="מותג">
             <input value={draft.brand ?? ''} onChange={(e) => up({ brand: e.target.value || undefined })} dir="auto" />

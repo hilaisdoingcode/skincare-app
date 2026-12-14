@@ -43,16 +43,15 @@ export const DAY_NAMES = ['ראשון', 'שני', 'שלישי', 'רביעי', '�
 
 const MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
 
-/** "10.12.2026" */
+/** "10/12/2026" (dd/mm/yyyy) */
 export function fmtDate(s: string): string {
   const [y, m, d] = s.slice(0, 10).split('-');
-  return `${Number(d)}.${Number(m)}.${y}`;
+  return `${d}/${m}/${y}`;
 }
 
-/** "יום חמישי, 10 בדצמבר" */
+/** "יום חמישי, 10/12/2026" */
 export function fmtLong(s: string): string {
-  const [, m, d] = s.slice(0, 10).split('-').map(Number);
-  return `יום ${DAY_NAMES[weekday(s)]}, ${d} ב${MONTHS[m - 1]}`;
+  return `יום ${DAY_NAMES[weekday(s)]}, ${fmtDate(s)}`;
 }
 
 /** "אפריל 2026" */

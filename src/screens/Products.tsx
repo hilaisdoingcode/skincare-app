@@ -4,7 +4,7 @@ import { useStore } from '../store';
 import { PageHeader, Segmented } from '../components/ui';
 import { ACTIVE_BY_ID } from '../logic/kb';
 import { productActiveIds } from '../logic/inci';
-import { CATEGORY_LABEL, CATEGORY_ORDER } from '../logic/routine';
+import { CATEGORY_LABEL, CATEGORY_ORDER, productIcon } from '../logic/routine';
 import { daysBetween, fmtMonth, fmtSpan, toDay } from '../logic/dates';
 import { savedScan, Scan } from './Scan';
 import { blankProduct, ProductSheet, STATUS_LABEL, usageText } from './ProductSheet';
@@ -75,7 +75,10 @@ export function Products({ openId, onOpened }: { openId?: string | null; onOpene
             <li key={p.id}>
               <button className="card prod-card" onClick={() => setOpen({ p })}>
                 <div className="prod-card-top">
-                  <div>
+                  <span className="prod-ico" aria-hidden>
+                    {productIcon(p)}
+                  </span>
+                  <div className="grow">
                     <div className="prod-name">{p.name}</div>
                     {p.brand && <div className="muted small">{p.brand}</div>}
                   </div>

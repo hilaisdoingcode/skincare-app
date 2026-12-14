@@ -5,7 +5,7 @@ import { PageHeader, Sheet } from '../components/ui';
 import { IssueList } from '../components/Issues';
 import { checkRoutine, checkSession } from '../logic/conflicts';
 import { DAY_NAMES, toDay, weekday } from '../logic/dates';
-import { baselineInfo, insertInOrder } from '../logic/routine';
+import { baselineInfo, insertInOrder, productIcon } from '../logic/routine';
 import { Plans, plansSummary, weekText } from './Plans';
 
 const names = (ids: string[], byId: Record<string, Product>) => ids.map((id) => byId[id]?.short || byId[id]?.name || '?');
@@ -169,7 +169,9 @@ function DayEditor({ dayIndex, onClose, onSave }: { dayIndex: number; onClose: (
             {draft[slot].map((id, i) => (
               <li key={id + i}>
                 <span className="num">{i + 1}</span>
-                <span className="grow">{byId[id]?.name ?? 'מוצר שנמחק'}</span>
+                <span className="grow">
+                  {byId[id] ? `${productIcon(byId[id])} ${byId[id].name}` : 'מוצר שנמחק'}
+                </span>
                 <button className="icon-btn" aria-label="למעלה" disabled={i === 0} onClick={() => move(slot, i, -1)}>
                   ▲
                 </button>

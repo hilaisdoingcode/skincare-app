@@ -17,6 +17,26 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   other: 'אחר',
 };
 
+/** The default icon for each kind of product. */
+export const CATEGORY_ICON: Record<Category, string> = {
+  cleanser: '🫧',
+  toner: '💧',
+  serum: '💎',
+  treatment: '🧪',
+  eye: '👁️',
+  moisturizer: '🧴',
+  barrier: '🛡️',
+  oil: '🌿',
+  spf: '☀️',
+  mask: '🧖‍♀️',
+  other: '✨',
+};
+
+/** Icons to choose from in the product editor. */
+export const ICON_CHOICES = ['🫧', '💧', '💎', '🧪', '🧴', '🛡️', '🌿', '☀️', '🧖‍♀️', '✨', '🌸', '🍋', '🍃', '🌙', '⭐', '🫙', '🥥', '🍯', '🌹', '❄️', '🔥', '💜', '🩵', '🤍'];
+
+export const productIcon = (p: Pick<Product, 'icon' | 'category'>) => p.icon || CATEGORY_ICON[p.category];
+
 /** Where a category usually goes in a routine (thin to thick, SPF last). */
 export const CATEGORY_ORDER: Record<Category, number> = {
   cleanser: 0,
@@ -140,4 +160,20 @@ export function fixLateNight(data: Pick<AppData, 'logs' | 'daily'>): Partial<Pic
   }
   if (daily) out.daily = daily;
   return logs || daily ? out : null;
+}
+
+/** Sessions of a day that had steps, weren't skipped, and weren't all ticked. */
+export function missedSessions(data: Pick<AppData, 'routine' | 'overrides' | 'logs' | 'products'>, day: string): { slot: Slot; done: number; total: number }[] {
+  const ids = new Set(data.products.map((p) => p.id));
+  const out: { slot: Slot; done: number; total: number }[] = [];
+  for (const slot of ['am', 'pm'] as Slot[]) {
+    const s = sessionFor(data as AppData, day, slot);
+    if (s.skipped) continue;
+    const steps = s.steps.filter((id) => ids.has(id));
+    if (!steps.length) continue;
+    const done = data.logs[sessionKey(day, slot)]?.done ?? [];
+    const n = steps.filter((id) => done.includes(id)).length;
+    if (n < steps.length) out.push({ slot, done: n, total: steps.length });
+  }
+  return out;
 }

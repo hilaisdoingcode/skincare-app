@@ -61,3 +61,31 @@ describe('the skincare day starts at 3:30', () => {
     expect(fixLateNight({ logs: {}, daily: { '2026-12-10': { date: '2026-12-10' } as never, '2026-12-11': { date: '2026-12-11', savedAt: late } as never } })).toBeNull();
   });
 });
+
+import { fmtDate, fmtLong } from './dates';
+import { missedSessions, productIcon } from './routine';
+
+describe('dates, icons and missed routines', () => {
+  it('shows dates as dd/mm/yyyy', () => {
+    expect(fmtDate('2026-12-05')).toBe('05/12/2026');
+    expect(fmtLong('2026-12-10')).toBe('יום חמישי, 10/12/2026');
+  });
+
+  it('uses the chosen icon, or the category icon', () => {
+    expect(productIcon({ category: 'spf' })).toBe('☀️');
+    expect(productIcon({ category: 'spf', icon: '🌸' })).toBe('🌸');
+  });
+
+  it('finds yesterday sessions that were not finished', () => {
+    const days = Array.from({ length: 7 }, () => ({ am: ['a', 'b'], pm: ['a', 'gone'] }));
+    const products = [{ id: 'a' }, { id: 'b' }] as never;
+    const base = { routine: { days }, overrides: {}, products };
+    expect(missedSessions({ ...base, logs: { '2026-12-10|am': { done: ['a'], updatedAt: '' } } }, '2026-12-10')).toEqual([
+      { slot: 'am', done: 1, total: 2 },
+      { slot: 'pm', done: 0, total: 1 },
+    ]);
+    const all = { '2026-12-10|am': { done: ['a', 'b'], updatedAt: '' }, '2026-12-10|pm': { done: ['a'], updatedAt: '' } };
+    expect(missedSessions({ ...base, logs: all }, '2026-12-10')).toEqual([]);
+    expect(missedSessions({ ...base, overrides: { '2026-12-10|am': { skipped: true }, '2026-12-10|pm': { skipped: true } }, logs: {} }, '2026-12-10')).toEqual([]);
+  });
+});
