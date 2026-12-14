@@ -243,7 +243,7 @@ export function ProductSheet({ product, isNew, onClose, onScan }: { product: Pro
           </Field>
           <Field label="אייקון" hint="מופיע ליד המוצר בשגרה">
             <div className="icon-pick">
-              {[...new Set([CATEGORY_ICON[draft.category], ...ICON_CHOICES])].map((ic) => (
+              {[...new Set([CATEGORY_ICON[draft.category], ...(draft.icon ? [draft.icon] : []), ...ICON_CHOICES])].map((ic) => (
                 <button
                   key={ic}
                   type="button"

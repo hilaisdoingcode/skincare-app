@@ -33,7 +33,7 @@ export const CATEGORY_ICON: Record<Category, string> = {
 };
 
 /** Icons to choose from in the product editor. */
-export const ICON_CHOICES = ['🫧', '💧', '💎', '🧪', '🧴', '🛡️', '🌿', '☀️', '🧖‍♀️', '✨', '🌸', '🍋', '🍃', '🌙', '⭐', '🫙', '🥥', '🍯', '🌹', '❄️', '🔥', '💜', '🩵', '🤍'];
+export const ICON_CHOICES = ['🫧', '💧', '💦', '💎', '🧪', '🧴', '🛡️', '🌿', '☀️', '🧖‍♀️', '✨', '🌸', '🪷', '🍊', '🍃', '🌙', '🌝', '⭐', '🥥', '🍯', '🧈', '🧊', '❄️', '🔥', '💜', '🩵', '🤍'];
 
 export const productIcon = (p: Pick<Product, 'icon' | 'category'>) => p.icon || CATEGORY_ICON[p.category];
 
